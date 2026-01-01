@@ -18,9 +18,7 @@ export const metadata: Metadata = {
 };
 
 import { ThemeProvider } from "@/components/theme-provider"
-import { BottomNav } from "@/components/ui/BottomNav"
-
-import { Sidebar } from "@/components/ui/Sidebar";
+import { SidebarLayout } from "@/components/ui/SidebarLayout";
 
 export default function RootLayout({
   children,
@@ -38,13 +36,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <div className="flex min-h-screen bg-background text-foreground">
-            <Sidebar />
-            <div className="flex-1 md:ml-64 pb-16 md:pb-0">
-              {children}
-            </div>
-          </div>
-          <BottomNav />
+          <SidebarLayout>
+            {children}
+          </SidebarLayout>
         </ThemeProvider>
       </body>
     </html>
