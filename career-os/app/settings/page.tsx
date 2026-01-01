@@ -7,12 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Moon, Sun, Laptop, Bell, Shield, User, Trash2, LogOut } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 export default function SettingsPage() {
     const { theme, setTheme } = useTheme();
     const router = useRouter();
+    const { signOut } = useAuth();
     const [mounted, setMounted] = useState(false);
 
     // Notification States
@@ -27,18 +28,7 @@ export default function SettingsPage() {
     }, []);
 
     const handleSignOut = async () => {
-        // Clear local storage
-        localStorage.clear();
-
-        // Supabase Signout if configured
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-        if (supabaseUrl && supabaseKey) {
-            const supabase = createClient(supabaseUrl, supabaseKey);
-            await supabase.auth.signOut();
-        }
-
-        router.push("/auth/login");
+        await signOut();
     };
 
     const clearCache = () => {

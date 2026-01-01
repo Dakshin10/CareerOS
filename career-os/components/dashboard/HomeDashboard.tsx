@@ -100,7 +100,7 @@ export default function HomeDashboard() {
                         </div>
                         <div className="space-y-0.5">
                             <div className="flex items-center gap-2">
-                                <h1 className="text-xl font-bold tracking-tight text-foreground">
+                                <h1 className="text-xl font-bold tracking-tight text-foreground uppercase">
                                     {userName}
                                 </h1>
                                 <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">Learner</Badge>

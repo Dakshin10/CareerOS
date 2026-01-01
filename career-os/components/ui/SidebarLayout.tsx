@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/ui/Sidebar";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { usePathname } from "next/navigation";
 
 interface SidebarLayoutProps {
     children: React.ReactNode;
@@ -14,6 +15,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     const [isExpanded, setIsExpanded] = useState(true);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [mounted, setMounted] = useState(false);
+    const pathname = usePathname();
 
     useEffect(() => {
         setMounted(true);
@@ -28,6 +30,12 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         setIsExpanded(newState);
         localStorage.setItem("sidebarExpanded", String(newState));
     };
+
+    // --- CONDITIONAL RENDERING ---
+    // Hide Sidebar on Auth pages and Landing page
+    if (pathname.startsWith("/auth") || pathname === "/") {
+        return <div className="min-h-screen bg-background text-foreground">{children}</div>;
+    }
 
     if (!mounted) {
         return <div className="flex min-h-screen bg-background text-foreground">{children}</div>; // Prevent hydration mismatch
