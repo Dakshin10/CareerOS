@@ -8,9 +8,10 @@ import {
     FileText, Award, Shield, MonitorPlay, History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 // --- NAVIGATION CONFIG ---
 const ROLE_NAV_ITEMS = {
@@ -48,29 +49,25 @@ interface SidebarProps {
 
 export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, isDrawer = false }: SidebarProps) {
     const pathname = usePathname();
-    const [userRole, setUserRole] = useState<"learner" | "trainer" | "admin">("learner");
-    const [userName, setUserName] = useState("Learner");
+    const { profile, isLoading, signOut } = useAuth();
+
+    // Default to learner if loading or no profile
+    const userRole = profile?.role || "learner";
+    const userName = profile?.name || "Guest";
+    const userAvatar = profile?.avatar_url;
 
     // Resolve effective mobile state
     const effectiveMobile = isMobile || isDrawer;
 
-    useEffect(() => {
-        // Load user info (Mocking role logic for now)
-        const storedName = localStorage.getItem("userName");
-        if (storedName) setUserName(storedName);
-
-        // Simple logic to switch roles for demo (could be based on localstorage too)
-        // const role = localStorage.getItem("userRole") as any;
-        // if(role) setUserRole(role);
-    }, []);
-
-    const navItems = ROLE_NAV_ITEMS[userRole];
+    // Filter out Settings from main nav, we will add it manually at bottom
+    const navItems = (ROLE_NAV_ITEMS[userRole as keyof typeof ROLE_NAV_ITEMS] || ROLE_NAV_ITEMS.learner)
+        .filter(item => item.label !== "Settings");
 
     return (
         <div className={`flex flex-col h-full bg-slate-950/50 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60 z-40 ${effectiveMobile ? 'w-full' : ''}`}>
 
             {/* HEADER */}
-            <div className={`h-16 flex items-center ${isExpanded ? 'justify-between px-4' : 'justify-center'} border-b border-border/50`}>
+            <div className={`h-16 flex items-center ${isExpanded ? 'justify-between px-4' : 'justify-center'} border-b border-border/50 shrink-0`}>
                 {isExpanded ? (
                     <div className="flex items-center gap-2 overflow-hidden transition-all">
                         <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shrink-0">
@@ -96,7 +93,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
             </div>
 
             {/* NAV ITEMS */}
-            <nav className="flex-1 py-6 px-2 space-y-2 overflow-y-auto scrollbar-hide">
+            <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto scrollbar-hide">
                 <TooltipProvider delayDuration={0}>
                     {navItems.map((item) => {
                         const isActive = pathname === item.href;
@@ -138,33 +135,81 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                 </TooltipProvider>
             </nav>
 
+            {/* BOTTOM ACTIONS (Settings & Sign Out) */}
+            <div className="p-2 border-t border-border/50 shrink-0 space-y-1">
+                <TooltipProvider delayDuration={0}>
+                    {/* Settings */}
+                    {isExpanded ? (
+                        <Link href="/settings">
+                            <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
+                                <Settings className="w-4 h-4" />
+                                <span className="truncate">Settings</span>
+                            </Button>
+                        </Link>
+                    ) : (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Link href="/settings" className="flex justify-center">
+                                    <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground">
+                                        <Settings className="w-4 h-4" />
+                                    </Button>
+                                </Link>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">Settings</TooltipContent>
+                        </Tooltip>
+                    )}
+
+                    {/* Sign Out */}
+                    {isExpanded ? (
+                        <Button variant="ghost" className="w-full justify-start gap-3 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => signOut()}>
+                            <LogOut className="w-4 h-4" />
+                            <span className="truncate">Sign Out</span>
+                        </Button>
+                    ) : (
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-10 w-10 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => signOut()}>
+                                    <LogOut className="w-4 h-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">Sign Out</TooltipContent>
+                        </Tooltip>
+                    )}
+                </TooltipProvider>
+            </div>
+
             {/* FOOTER - USER PROFILE */}
             <div className={`p-4 border-t border-border/50 ${!isExpanded && 'flex justify-center'}`}>
                 {isExpanded ? (
-                    <div className="flex items-center gap-3 w-full">
-                        <Avatar className="h-9 w-9 border-2 border-background shadow-sm">
+                    <Link href="/profile" className="flex items-center gap-3 w-full p-2 -mx-2 rounded-md hover:bg-accent transition-colors group">
+                        <Avatar className="h-9 w-9 border-2 border-background shadow-sm group-hover:border-primary/50 transition-colors">
+                            {userAvatar && <AvatarImage src={userAvatar} />}
                             <AvatarFallback className="bg-gradient-to-tr from-indigo-500 to-purple-500 text-white text-xs">
                                 {userName.substring(0, 2).toUpperCase()}
                             </AvatarFallback>
                         </Avatar>
-                        <div className="flex-1 overflow-hidden">
-                            <p className="text-sm font-medium truncate">{userName}</p>
+                        <div className="flex-1 overflow-hidden text-left">
+                            <p className="text-sm font-medium truncate group-hover:text-primary transition-colors uppercase">{isLoading ? "Loading..." : userName}</p>
                             <p className="text-xs text-muted-foreground truncate capitalize">{userRole}</p>
                         </div>
-                    </div>
+                    </Link>
                 ) : (
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <Avatar className="h-9 w-9 border-2 border-background cursor-pointer hover:ring-2 hover:ring-ring transition-all">
-                                    <AvatarFallback className="bg-gradient-to-tr from-indigo-500 to-purple-500 text-white text-xs">
-                                        {userName.substring(0, 2).toUpperCase()}
-                                    </AvatarFallback>
-                                </Avatar>
+                                <Link href="/profile">
+                                    <Avatar className="h-9 w-9 border-2 border-background cursor-pointer hover:ring-2 hover:ring-ring transition-all">
+                                        {userAvatar && <AvatarImage src={userAvatar} />}
+                                        <AvatarFallback className="bg-gradient-to-tr from-indigo-500 to-purple-500 text-white text-xs">
+                                            {userName.substring(0, 2).toUpperCase()}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                </Link>
                             </TooltipTrigger>
                             <TooltipContent side="right">
                                 <p className="font-bold">{userName}</p>
                                 <p className="text-xs opacity-70 capitalize">{userRole}</p>
+                                <p className="text-xs text-indigo-400 mt-1">Click to view profile</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
