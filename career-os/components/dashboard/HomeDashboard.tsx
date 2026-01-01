@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle, Play, FileText, Bell, Trophy, Zap, BookOpen, Upload, Briefcase, GraduationCap, ArrowRight, User as UserIcon, Settings as SettingsIcon, Menu } from "lucide-react";
-import ProgressRing from "./ProgressRing";
+import RoadmapFlow from "./RoadmapFlow";
 import { DashboardActionCard } from "./DashboardActionCard";
 import { DashboardRecommendationCard } from "./DashboardRecommendationCard";
 import { DashboardStatsCard } from "./DashboardStatsCard";
@@ -133,49 +133,10 @@ export default function HomeDashboard() {
 
                 {/* 4️⃣ Primary Grid: Core Progress & Actions (Col-span-8) */}
                 < div className="md:col-span-8 space-y-6" >
-                    {/* Progress Tracker Widget */}
-                    < Link href="/pathway" className="block group" >
-                        <section className="bg-card rounded-2xl p-6 border shadow-sm relative overflow-hidden transition-all group-hover:shadow-md group-hover:border-primary/20">
-                            <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none group-hover:bg-primary/10 transition-all"></div>
-                            <div className="flex flex-col sm:flex-row items-center gap-8 relative z-10">
-                                <div className="flex-shrink-0">
-                                    <ProgressRing progress={42} size={130} strokeWidth={10} label="L4 Ready" />
-                                </div>
-                                <div className="flex-1 space-y-4 w-full">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <h3 className="text-lg font-bold group-hover:text-primary transition-colors">Pathway Progress</h3>
-                                            <p className="text-sm text-muted-foreground">Level 4 Certification Track</p>
-                                        </div>
-                                        <div className="text-right hidden sm:block">
-                                            <span className="text-2xl font-bold text-foreground">42%</span>
-                                            <p className="text-xs text-muted-foreground">Completed</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-3 gap-2">
-                                        <div className="p-2 bg-secondary/30 rounded border text-center">
-                                            <div className="text-xl font-bold">3/8</div>
-                                            <div className="text-[10px] text-muted-foreground uppercase">Modules</div>
-                                        </div>
-                                        <div className="p-2 bg-secondary/30 rounded border text-center">
-                                            <div className="text-xl font-bold">2</div>
-                                            <div className="text-[10px] text-muted-foreground uppercase">Demos</div>
-                                        </div>
-                                        <div className="p-2 bg-secondary/30 rounded border text-center">
-                                            <div className="text-xl font-bold">4</div>
-                                            <div className="text-[10px] text-muted-foreground uppercase">Quizzes</div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 rounded-lg border border-amber-100 dark:border-amber-900">
-                                        <Trophy className="w-4 h-4" />
-                                        <span className="font-semibold">Next Milestone:</span> Upload Bricklaying Skill Demo
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </Link >
+                    {/* 4️⃣ Career Roadmap (Central Feature) */}
+                    <section className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+                        <RoadmapFlow />
+                    </section>
 
                     {/* 5️⃣ Today’s Actions */}
                     < section className="space-y-4" >
