@@ -47,17 +47,52 @@ export function ProfileForm() {
 
     async function onSubmit(data: ProfileFormValues) {
         setLoading(true);
-        // TODO: Save to Supabase
-        // TODO: Call AI Agent
-        console.log(data);
+        try {
+            // Initialize Supabase client
+            const { createClient } = await import("@supabase/supabase-js");
+            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+            const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-        // Simulate API call
-        setTimeout(() => {
-            setLoading(false);
-            // Store in localStorage for MVP demo if DB fails
+            if (!supabaseUrl || !supabaseKey) {
+                console.warn("Supabase credentials missing, falling back to local storage.");
+                throw new Error("Supabase credentials missing");
+            }
+
+            const supabase = createClient(supabaseUrl, supabaseKey);
+
+            // Get current user
+            const { data: { user } } = await supabase.auth.getUser();
+
+            if (user) {
+                // Save to Supabase
+                const { error } = await supabase
+                    .from('profiles')
+                    .upsert({
+                        id: user.id,
+                        email: user.email,
+                        ...data,
+                        updated_at: new Date().toISOString(),
+                    });
+
+                if (error) throw error;
+            }
+
+            // Also store in localStorage (hybrid approach for demo robustness)
+            localStorage.setItem("careerProfile", JSON.stringify(data));
+
+            router.push("/dashboard");
+        } catch (error: any) {
+            if (error.message === "Supabase credentials missing") {
+                console.warn("Demo Mode: Supabase credentials missing. using local storage.");
+            } else {
+                console.error("Error saving profile:", error);
+            }
+            // Fallback to local storage flow
             localStorage.setItem("careerProfile", JSON.stringify(data));
             router.push("/dashboard");
-        }, 1500);
+        } finally {
+            setLoading(false);
+        }
     }
 
     return (
