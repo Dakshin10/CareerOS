@@ -4,11 +4,44 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, User, Map, LayoutDashboard, Briefcase, Settings, LogOut, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useState, useEffect } from "react";
 
-export function Sidebar() {
+interface SidebarProps {
+    isDrawer?: boolean;
+}
+
+export function Sidebar({ isDrawer = false }: SidebarProps) {
     const pathname = usePathname();
+    const [userName, setUserName] = useState("Learner");
 
-    if (pathname === "/" || pathname === "/auth" || pathname === "/profile") return null;
+    useEffect(() => {
+        async function loadUser() {
+            try {
+                const { createClient } = await import("@supabase/supabase-js");
+                const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                if (!supabaseUrl || !supabaseKey) throw new Error("Supabase credentials missing");
+
+                const supabase = createClient(supabaseUrl, supabaseKey);
+                const { data: { user } } = await supabase.auth.getUser();
+                if (user) {
+                    const name = user.user_metadata?.full_name || user.user_metadata?.name || "Learner";
+                    setUserName(name);
+                } else {
+                    const stored = localStorage.getItem("userName");
+                    if (stored) setUserName(stored);
+                }
+            } catch (e) {
+                const stored = localStorage.getItem("userName");
+                if (stored) setUserName(stored);
+            }
+        }
+        loadUser();
+    }, []);
+
+    // Only hide if NOT a drawer AND on strict paths. 
+    // If it IS a drawer, we always want to render content (visibility controlled by parent).
+    if (!isDrawer && (pathname === "/" || pathname === "/auth" || pathname === "/profile")) return null;
 
     const links = [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -19,7 +52,7 @@ export function Sidebar() {
     ];
 
     return (
-        <div className="hidden md:flex flex-col w-64 border-r bg-muted/30 h-screen fixed left-0 top-0 z-40">
+        <div className={`${isDrawer ? 'flex w-full h-full border-none' : 'hidden md:flex w-64 border-r fixed left-0 top-0'} flex-col bg-muted/30 h-screen z-40`}>
             <div className="p-6">
                 <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
                     CareerOS
@@ -51,7 +84,7 @@ export function Sidebar() {
                 <div className="flex items-center gap-3 px-2 py-3">
                     <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-green-400 to-blue-500" />
                     <div className="text-sm">
-                        <p className="font-medium">{typeof window !== 'undefined' ? localStorage.getItem("userName") || "Learner" : "Learner"}</p>
+                        <p className="font-medium">{userName}</p>
                         <p className="text-xs text-muted-foreground">Learner ID: 9821</p>
                     </div>
                 </div>
