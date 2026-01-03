@@ -107,7 +107,12 @@ export default function LearningPage() {
                 const today = new Date().toISOString().split('T')[0];
                 const activityLog = JSON.parse(localStorage.getItem("learningActivity") || "[]");
                 // Default 45 mins per lesson or use lesson.duration if parsed
-                activityLog.push({ date: today, duration: 45, topic: activeLesson?.topic });
+                activityLog.push({
+                    date: today,
+                    duration: 45,
+                    topic: activeLesson?.topic,
+                    role: role // Tag with current role to allow filtering
+                });
                 localStorage.setItem("learningActivity", JSON.stringify(activityLog));
             } catch (e) {
                 console.error("Failed to log activity", e);
