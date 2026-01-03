@@ -48,6 +48,7 @@
     "react-hook-form": "^7.69.0",
     "reactflow": "^11.11.4",
     "recharts": "^3.6.0",
+    "rss-parser": "^3.13.0",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.3.4"
   },
