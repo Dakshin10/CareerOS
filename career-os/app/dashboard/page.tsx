@@ -3,58 +3,81 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Trophy, BookOpen, Target, Activity } from "lucide-react";
+import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { useState, useEffect } from "react";
 
 export default function DashboardPage() {
+    const [name, setName] = useState("Learner"); // Default if no profile
     const [role, setRole] = useState("Learner");
     const [level, setLevel] = useState("NSQF Level 2");
-    const [progress, setProgress] = useState(0);
+
+    // Stats State
+    const [verifiedSkills, setVerifiedSkills] = useState(0);
+    const [totalSkills, setTotalSkills] = useState(1); // Avoid div by 0
+    const [studyHours, setStudyHours] = useState(0);
     const [mounted, setMounted] = useState(false);
 
     const [jobs, setJobs] = useState<any[]>([]);
 
     useEffect(() => {
         setMounted(true);
-        // Hydrate from local storage
+
+        // 1. Hydrate User Identity
+        const storedProfile = localStorage.getItem("userProfile");
+        if (storedProfile) {
+            try {
+                const p = JSON.parse(storedProfile);
+                if (p.name) setName(p.name);
+            } catch (e) { }
+        }
+
+        // 2. Hydrate Role & Progress
         const storedRole = localStorage.getItem("careerTargetRole");
         const storedRoadmap = localStorage.getItem("careerRoadmap");
+        const storedCompleted = localStorage.getItem("completedLessons");
 
         if (storedRole) {
             setRole(storedRole);
-            // Fetch dynamic jobs for dashboard
-            fetch('/api/agents/opportunity-scout', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    profile: { targetRole: storedRole },
-                    skills: ["Verified Basics"]
-                })
-            })
-                .then(res => res.json())
-                .then(data => {
-                    if (Array.isArray(data)) setJobs(data);
-                })
-                .catch(err => console.error("Dashboard job fetch failed", err));
+            fetchOpportunities(storedRole);
+        }
+
+        let completedCount = 0;
+        if (storedCompleted) {
+            try {
+                const c = JSON.parse(storedCompleted);
+                // Filter completions to only include current role
+                // Key format: `${role}_${moduleId}_${lessonIndex}`
+                const currentRole = storedRole || "";
+                const roleSpecific = c.filter((id: string) => id.startsWith(`${currentRole}_`));
+                completedCount = roleSpecific.length;
+
+                setVerifiedSkills(completedCount);
+                // Estimate: 45 mins per lesson/skill
+                setStudyHours(Math.round(completedCount * 0.75 * 10) / 10);
+            } catch (e) { }
         }
 
         if (storedRoadmap) {
             try {
                 const roadmap = JSON.parse(storedRoadmap);
-                // Calculate level based on last completed node
+
+                // Calculate level
                 const completedNodes = roadmap.filter((n: any) => n.status === 'completed');
                 const lastCompleted = completedNodes[completedNodes.length - 1];
+                if (lastCompleted) setLevel(lastCompleted.level || "NSQF Level 2");
 
-                if (lastCompleted) {
-                    setLevel(lastCompleted.level || "NSQF Level 2");
-                }
-
-                // Calculate progress
-                const total = roadmap.length;
-                const done = completedNodes.length;
-                setProgress(Math.round((done / total) * 100));
+                // Calculate Total Expected Skills (Approx 4 topics per module)
+                let totalTopics = 0;
+                roadmap.forEach((node: any) => {
+                    if (node.topics && Array.isArray(node.topics)) {
+                        totalTopics += node.topics.length;
+                    } else {
+                        totalTopics += 4; // Fallback estimate
+                    }
+                });
+                setTotalSkills(totalTopics > 0 ? totalTopics : 20);
 
             } catch (e) {
                 console.error("Error parsing roadmap for dashboard", e);
@@ -62,26 +85,44 @@ export default function DashboardPage() {
         }
     }, []);
 
-    if (!mounted) return <div className="p-8">Loading dashboard...</div>;
+    const fetchOpportunities = (role: string) => {
+        fetch('/api/agents/opportunity-scout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                profile: { targetRole: role },
+                skills: ["Verified Basics"]
+            })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (Array.isArray(data)) setJobs(data);
+            })
+            .catch(err => console.error("Dashboard job fetch failed", err));
+    };
+
+    if (!mounted) return <div className="p-8 text-center animate-pulse text-muted-foreground">Loading specific dashboard data...</div>;
+
+    const skillProgress = Math.round((verifiedSkills / totalSkills) * 100);
 
     return (
         <div className="p-8 space-y-8 animate-in fade-in duration-500">
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Welcome back, Aditya! 👋</h1>
-                    <p className="text-muted-foreground">
+                    <h1 className="text-3xl font-bold tracking-tight">Welcome back, {name}! 👋</h1>
+                    <p className="text-muted-foreground mt-1">
                         You are on track to become a <span className="font-semibold text-primary">{role}</span> ({level}).
                     </p>
                 </div>
-                <Button asChild>
-                    <Link href="/learning">Continue Learning <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                <Button asChild className="gap-2 shadow-lg hover:shadow-primary/20 transition-all">
+                    <Link href="/learning">Continue Learning <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
             </div>
 
             {/* Stats Grid */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
+                <Card className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Current Level</CardTitle>
                         <Trophy className="h-4 w-4 text-amber-500" />
@@ -92,79 +133,97 @@ export default function DashboardPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Skills Verified</CardTitle>
-                        <Target className="h-4 w-4 text-green-500" />
+                        <Target className="h-4 w-4 text-emerald-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">8/12</div>
-                        <Progress value={66} className="h-2 mt-2" />
+                        <div className="text-2xl font-bold">{verifiedSkills} / {totalSkills}</div>
+                        <Progress value={skillProgress} className="h-2 mt-2" />
+                        <p className="text-xs text-muted-foreground mt-1">{skillProgress}% of roadmap completed</p>
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Opportunities Matched</CardTitle>
                         <Activity className="h-4 w-4 text-blue-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">15</div>
-                        <p className="text-xs text-muted-foreground">3 new today</p>
+                        <div className="text-2xl font-bold">{jobs.length}</div>
+                        <p className="text-xs text-muted-foreground">Updated in real-time</p>
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Study Hours</CardTitle>
                         <BookOpen className="h-4 w-4 text-purple-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">24.5h</div>
-                        <p className="text-xs text-muted-foreground">This week</p>
+                        <div className="text-2xl font-bold">{studyHours}h</div>
+                        <p className="text-xs text-muted-foreground">Based on completed lessons</p>
                     </CardContent>
                 </Card>
             </div>
 
             {/* Main Content Areas */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
 
-                {/* Recent Activity / Roadmap Preview */}
-                <Card className="col-span-4">
+                {/* Main Action & Chart */}
+                <Card className="col-span-4 flex flex-col">
                     <CardHeader>
                         <CardTitle>Current Objective</CardTitle>
-                        <CardDescription>Master skills for {role}</CardDescription>
+                        <CardDescription>Master core competencies for {role}</CardDescription>
                     </CardHeader>
-                    <CardContent className="pl-2">
-                        {/* Placeholder for a chart or list */}
-                        <div className="h-[200px] flex items-center justify-center bg-muted/20 rounded-md border border-dashed">
-                            <p className="text-muted-foreground">Learning Activity Chart</p>
+                    <CardContent className="flex-1 min-h-[250px] flex gap-6">
+                        {/* Dynamic "Why This Matters" or Activity */}
+                        <div className="flex-1 bg-muted/10 rounded-lg border border-dashed flex flex-col items-center justify-center p-6 text-center space-y-4">
+                            <div className="bg-primary/10 p-4 rounded-full">
+                                <TrendingUp className="h-8 w-8 text-primary" />
+                            </div>
+                            <div className="space-y-1">
+                                <h3 className="font-semibold text-foreground">Keep the momentum!</h3>
+                                <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+                                    You have verified {verifiedSkills} skills so far. Complete the next module to unlock Level {parseInt(level.match(/\d+/)?.[0] || "2") + 1} opportunities.
+                                </p>
+                            </div>
+                            <Button variant="secondary" size="sm" asChild>
+                                <Link href="/learning">Resume: Next Topic</Link>
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>
 
                 {/* Recommended Opportunities */}
-                <Card className="col-span-3">
+                <Card className="col-span-3 flex flex-col">
                     <CardHeader>
                         <CardTitle>Top Opportunities</CardTitle>
-                        <CardDescription>Based on your recent verified skills.</CardDescription>
+                        <CardDescription>Live jobs matching your verified skills.</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2">
                         <div className="space-y-4">
                             {jobs.length > 0 ? (
-                                jobs.slice(0, 3).map((job, i) => (
-                                    <div key={i} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
+                                jobs.slice(0, 4).map((job, i) => (
+                                    <div key={i} className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0">
                                         <div className="space-y-1">
-                                            <p className="text-sm font-medium leading-none">{job.title}</p>
-                                            <p className="text-xs text-muted-foreground">{job.company} • {job.match_score || job.match || 90}% Match</p>
+                                            <p className="text-sm font-medium leading-none truncate max-w-[180px]">{job.title}</p>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="outline" className="text-[10px] h-5">{job.company}</Badge>
+                                                <span className="text-xs text-green-600 font-medium">{job.match_score || job.match || 90}% Match</span>
+                                            </div>
                                         </div>
-                                        <Button variant="outline" size="sm" asChild>
-                                            <Link href={`/resume/builder?jobId=${job.id}`}>View</Link>
+                                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" asChild>
+                                            <Link href={`/resume/builder?jobId=${job.id}`}><ArrowRight className="h-4 w-4" /></Link>
                                         </Button>
                                     </div>
                                 ))
                             ) : (
-                                <p className="text-sm text-muted-foreground">Scouting best roles for you...</p>
+                                <div className="flex flex-col items-center justify-center h-full space-y-2 text-muted-foreground py-8">
+                                    <Activity className="h-8 w-8 animate-pulse opacity-50" />
+                                    <p className="text-sm">Scouting best roles for you...</p>
+                                </div>
                             )}
                         </div>
                     </CardContent>
@@ -173,3 +232,8 @@ export default function DashboardPage() {
         </div>
     );
 }
+
+function Badge({ children, variant, className }: any) {
+    return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 ${className} ${variant === 'outline' ? 'text-foreground' : 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80'}`}>{children}</span>
+}
+
