@@ -184,7 +184,7 @@ export default function DashboardPage() {
                         <Activity className="h-4 w-4 text-blue-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{jobs.length}</div>
+                        <div className="text-2xl font-bold">{(level.includes("Level 2") || level === "-") ? 0 : jobs.length}</div>
                         <p className="text-xs text-muted-foreground">Updated in real-time</p>
                     </CardContent>
                 </Card>
