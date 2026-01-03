@@ -5,6 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, YAxis } from 'recharts';
 
 import { useState, useEffect } from "react";
 
@@ -18,11 +19,32 @@ export default function DashboardPage() {
     const [totalSkills, setTotalSkills] = useState(1); // Avoid div by 0
     const [studyHours, setStudyHours] = useState(0);
     const [mounted, setMounted] = useState(false);
+    const [activityData, setActivityData] = useState<any[]>([]);
 
     const [jobs, setJobs] = useState<any[]>([]);
 
     useEffect(() => {
         setMounted(true);
+
+        // Hydrate Activity Data
+        const logs = JSON.parse(localStorage.getItem("learningActivity") || "[]");
+        const last7Days = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date();
+            d.setDate(d.getDate() - (6 - i));
+            return d.toISOString().split('T')[0];
+        });
+
+        const chartData = last7Days.map((date: string) => {
+            const dayLogs = logs.filter((l: any) => l.date === date);
+            const totalMinutes = dayLogs.reduce((acc: number, curr: any) => acc + (curr.duration || 0), 0);
+            return {
+                date: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
+                fullDate: date,
+                minutes: totalMinutes,
+                hours: Math.round((totalMinutes / 60) * 10) / 10
+            };
+        });
+        setActivityData(chartData);
 
         // 1. Hydrate User Identity
         const storedProfile = localStorage.getItem("userProfile");
@@ -179,19 +201,40 @@ export default function DashboardPage() {
                     </CardHeader>
                     <CardContent className="flex-1 min-h-[250px] flex gap-6">
                         {/* Dynamic "Why This Matters" or Activity */}
-                        <div className="flex-1 bg-muted/10 rounded-lg border border-dashed flex flex-col items-center justify-center p-6 text-center space-y-4">
-                            <div className="bg-primary/10 p-4 rounded-full">
-                                <TrendingUp className="h-8 w-8 text-primary" />
-                            </div>
-                            <div className="space-y-1">
-                                <h3 className="font-semibold text-foreground">Keep the momentum!</h3>
-                                <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                                    You have verified {verifiedSkills} skills so far. Complete the next module to unlock Level {parseInt(level.match(/\d+/)?.[0] || "2") + 1} opportunities.
-                                </p>
-                            </div>
-                            <Button variant="secondary" size="sm" asChild>
-                                <Link href="/learning">Resume: Next Topic</Link>
-                            </Button>
+                        <div className="h-[250px] w-full bg-muted/5 rounded-lg border p-4">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={activityData}>
+                                    <XAxis
+                                        dataKey="date"
+                                        stroke="#888888"
+                                        fontSize={12}
+                                        tickLine={false}
+                                        axisLine={false}
+                                    />
+                                    <Tooltip
+                                        cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                                        content={({ active, payload }) => {
+                                            if (active && payload && payload.length) {
+                                                const data = payload[0].payload;
+                                                return (
+                                                    <div className="bg-popover border rounded-lg p-3 shadow-xl text-xs ring-1 ring-white/10">
+                                                        <span className="font-bold block mb-1">{data.fullDate}</span>
+                                                        <div className="text-primary font-mono text-sm">
+                                                            {data.hours} hrs <span className="text-muted-foreground text-[10px]">({data.minutes}m)</span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                            return null;
+                                        }}
+                                    />
+                                    <Bar dataKey="minutes" radius={[4, 4, 0, 0]}>
+                                        {activityData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.minutes > 0 ? "hsl(var(--primary))" : "hsl(var(--muted))"} opacity={entry.minutes > 0 ? 1 : 0.3} />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
                         </div>
                     </CardContent>
                 </Card>
