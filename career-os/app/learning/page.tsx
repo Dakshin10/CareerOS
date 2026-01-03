@@ -1,165 +1,103 @@
 "use client";
 
-import { useState } from "react";
-import { Module, Lesson } from "@/types/career";
-import { ModuleList } from "@/components/learning/ModuleList";
-import { LessonViewer } from "@/components/learning/LessonViewer";
-import { Quiz } from "@/components/learning/Quiz";
-import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
 
-// MOCK DATA
-const MOCK_MODULES: Module[] = [
-    {
-        id: "m1",
-        title: "Introduction to Web Development",
-        description: "Learn how the internet works, HTTP basics, and setting up your dev environment.",
-        nsqfLevel: 3,
-        status: "completed",
-        progress: 100,
-        lessons: [] // Abstracted for brevity
-    },
-    {
-        id: "m2",
-        title: "Frontend Engineering Fundamentals",
-        description: "Master HTML5, CSS3, and modern JavaScript (ES6+). Build responsive layouts.",
-        nsqfLevel: 4,
-        status: "in-progress",
-        progress: 35,
-        lessons: [
-            {
-                id: "l1",
-                title: "HTML5 Semantic Structure",
-                type: "text",
-                duration: "10 mins",
-                completed: true,
-                content: "Content..."
-            },
-            {
-                id: "l2",
-                title: "CSS Grid & Flexbox",
-                type: "video",
-                duration: "25 mins",
-                completed: false,
-                content: "Video..."
-            },
-            {
-                id: "l3",
-                title: "JavaScript Basics Quiz",
-                type: "quiz",
-                duration: "15 mins",
-                completed: false,
-                quiz: [
-                    {
-                        id: "q1",
-                        question: "Which keyword is used to declare a constant in JavaScript?",
-                        options: ["var", "let", "const", "fixed"],
-                        correctAnswer: 2
-                    },
-                    {
-                        id: "q2",
-                        question: "What does DOM stand for?",
-                        options: ["Document Object Model", "Data Object Mode", "Digital Ordinance Map", "None"],
-                        correctAnswer: 0
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        id: "m3",
-        title: "React.js & State Management",
-        description: "Component-based architecture, Hooks, and Redux/Zustand.",
-        nsqfLevel: 5,
-        status: "locked",
-        progress: 0,
-        lessons: []
-    }
-];
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { PlayCircle, CheckCircle, Lock } from "lucide-react";
 
 export default function LearningPage() {
-    const [activeModule, setActiveModule] = useState<Module>(MOCK_MODULES[1]);
-    const [activeLessonIndex, setActiveLessonIndex] = useState(0);
-    const [viewingQuiz, setViewingQuiz] = useState(false);
+    const [currentModule, setCurrentModule] = useState<any>(null);
+    const [lessons, setLessons] = useState<string[]>([]);
 
-    const activeLesson = activeModule.lessons[activeLessonIndex];
+    useEffect(() => {
+        const storedRoadmap = localStorage.getItem("careerRoadmap");
+        if (storedRoadmap) {
+            try {
+                const roadmap = JSON.parse(storedRoadmap);
+                // Find first in-progress, or last completed
+                const activeNode = roadmap.find((n: any) => n.status === 'in-progress') || roadmap[roadmap.length - 1];
 
-    const handleLessonComplete = () => {
-        // In a real app, this would call an API
-        if (activeLessonIndex < activeModule.lessons.length - 1) {
-            setActiveLessonIndex(activeLessonIndex + 1);
-            setViewingQuiz(false);
-        } else {
-            alert("Module Completed!");
+                if (activeNode) {
+                    setCurrentModule(activeNode);
+                    // Generate pseudo-lessons based on title
+                    const title = activeNode.title || "Module";
+                    setLessons([
+                        `Introduction to ${title}`,
+                        `Core Concepts of ${title}`,
+                        `Hands-on: ${title} in Practice`,
+                        `Advanced Techniques`,
+                        `Project Work: ${title}`
+                    ]);
+                }
+            } catch (e) {
+                console.error("Error parsing roadmap for learning", e);
+            }
         }
-    };
+    }, []);
 
-    const handleNext = () => {
-        if (activeLesson.type === 'quiz') {
-            setViewingQuiz(true);
-        } else {
-            handleLessonComplete();
-        }
-    };
+    if (!currentModule) {
+        return <div className="p-8 text-center text-muted-foreground">Please generate a Career Roadmap first to view learning content.</div>;
+    }
 
     return (
-        <div className="container py-6 max-w-[1600px]">
-            <div className="flex flex-col md:flex-row gap-6 h-[calc(100vh-100px)]">
-                {/* Left Sidebar: Modules */}
-                <div className="w-full md:w-1/3 lg:w-1/4 space-y-4 overflow-y-auto pr-2">
-                    <div>
-                        <h1 className="text-2xl font-bold mb-1">Learning Journey</h1>
-                        <p className="text-muted-foreground text-sm">Full Stack Developer • NSQF L4</p>
+        <div className="h-[calc(100vh-4rem)] flex flex-col md:flex-row animate-in fade-in duration-500">
+            {/* Sidebar: Module List */}
+            <div className="w-full md:w-80 border-r bg-muted/10 flex flex-col">
+                <div className="p-4 border-b">
+                    <h2 className="font-semibold text-lg">{currentModule.title}</h2>
+                    <p className="text-xs text-muted-foreground">{currentModule.level} • Module 1/5</p>
+                </div>
+                <ScrollArea className="flex-1">
+                    <div className="p-4 space-y-2">
+                        {lessons.map((lesson, i) => (
+                            <Button key={i} variant={i === 2 ? "secondary" : "ghost"} className="w-full justify-start gap-2 h-auto py-3">
+                                {i < 2 ? <CheckCircle className="h-4 w-4 text-green-500" /> :
+                                    i === 2 ? <PlayCircle className="h-4 w-4 text-primary animate-pulse" /> :
+                                        <Lock className="h-4 w-4 text-muted-foreground/50" />}
+                                <div className="text-left overflow-hidden">
+                                    <span className={`block truncate ${i === 2 && 'font-bold text-primary'}`}>{lesson}</span>
+                                    <span className="text-xs text-muted-foreground">15 mins</span>
+                                </div>
+                            </Button>
+                        ))}
+                    </div>
+                </ScrollArea>
+            </div>
+
+            {/* Main Content: Player */}
+            <div className="flex-1 p-6 overflow-y-auto">
+                <div className="max-w-4xl mx-auto space-y-6">
+                    <div className="aspect-video bg-black rounded-lg flex items-center justify-center text-white relative overflow-hidden group">
+                        {/* Mock Video Player */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-6">
+                            <h1 className="text-2xl font-bold">Lesson 3: {lessons[2]}</h1>
+                        </div>
+                        <PlayCircle className="h-16 w-16 opacity-80 group-hover:scale-110 transition-transform cursor-pointer" />
                     </div>
 
-                    <ModuleList
-                        modules={MOCK_MODULES}
-                        activeModuleId={activeModule.id}
-                        onSelectModule={(m) => {
-                            setActiveModule(m);
-                            setActiveLessonIndex(0);
-                            setViewingQuiz(false);
-                        }}
-                    />
-                </div>
+                    <div className="space-y-4">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Lesson Resources</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                <Button variant="link" className="h-auto p-0">Download Source Code</Button><br />
+                                <Button variant="link" className="h-auto p-0">Documentation: {currentModule.title}</Button>
+                            </CardContent>
+                        </Card>
 
-                {/* Main Content: Lesson Player */}
-                <div className="flex-1 bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col">
-                    {activeModule.status === 'locked' ? (
-                        <div className="flex items-center justify-center h-full text-muted-foreground">
-                            This module is locked. Complete previous modules to unlock.
-                        </div>
-                    ) : viewingQuiz && activeLesson.type === 'quiz' && activeLesson.quiz ? (
-                        <div className="p-6 h-full overflow-y-auto">
-                            <Quiz
-                                questions={activeLesson.quiz}
-                                onComplete={(score) => {
-                                    alert(`Quiz finished! Score: ${score}`);
-                                    handleLessonComplete();
-                                }}
-                            />
-                        </div>
-                    ) : activeLesson ? (
-                        <LessonViewer
-                            lesson={activeLesson}
-                            onComplete={handleLessonComplete}
-                            onNext={handleNext}
-                        />
-                    ) : (
-                        <div className="flex flex-col items-center justify-center h-full text-center p-8">
-                            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4 animate-pulse">
-                                <Sparkles className="w-8 h-8 text-primary" />
-                            </div>
-                            <h2 className="text-2xl font-bold mb-2">Module Complete!</h2>
-                            <p className="text-muted-foreground mb-6">Great job completing "{activeModule.title}". You are one step closer to your goal.</p>
-                            <Button onClick={() => {
-                                // Logic to unlock next module would go here
-                                alert("Proceeding to next module logic...");
-                            }}>
-                                Continue Journey
-                            </Button>
-                        </div>
-                    )}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Quiz</CardTitle>
+                                <CardDescription>Test your knowledge to unlock the next module.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Button>Start Quiz (5 Questions)</Button>
+                            </CardContent>
+                        </Card>
+                    </div>
                 </div>
             </div>
         </div>
