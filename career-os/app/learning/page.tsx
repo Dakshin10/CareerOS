@@ -6,12 +6,26 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PlayCircle, CheckCircle, Lock } from "lucide-react";
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Trophy, AlertCircle } from "lucide-react";
+
 export default function LearningPage() {
     const [currentModule, setCurrentModule] = useState<any>(null);
     const [lessons, setLessons] = useState<any[]>([]);
     const [activeLessonIndex, setActiveLessonIndex] = useState(0);
     const [completedLessons, setCompletedLessons] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
+
+    // Quiz State
+    const [quizOpen, setQuizOpen] = useState(false);
+    const [quizLoading, setQuizLoading] = useState(false);
+    const [quizQuestions, setQuizQuestions] = useState<any[]>([]);
+    const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+    const [score, setScore] = useState(0);
+    const [showResult, setShowResult] = useState(false);
+    const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+    const [answerStatus, setAnswerStatus] = useState<'correct' | 'incorrect' | null>(null);
 
     useEffect(() => {
         // Load roadmap and completion state
@@ -98,6 +112,56 @@ export default function LearningPage() {
     const isLessonCompleted = (index: number) => {
         const role = localStorage.getItem("careerTargetRole") || "General";
         return completedLessons.includes(`${role}_${currentModule.id}_${index}`);
+    };
+
+    // Quiz Functions
+    const startQuiz = async () => {
+        setQuizOpen(true);
+        setQuizLoading(true);
+        setQuizQuestions([]);
+        setScore(0);
+        setCurrentQuestionIndex(0);
+        setShowResult(false);
+        setSelectedAnswer(null);
+        setAnswerStatus(null);
+
+        const role = localStorage.getItem("careerTargetRole") || "General";
+        const topic = activeLesson?.topic || "General Skills";
+
+        try {
+            const res = await fetch('/api/agents/quiz-master', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, role, level: currentModule?.level })
+            });
+            const data = await res.json();
+            setQuizQuestions(data);
+        } catch (e) {
+            console.error("Quiz Init Failed", e);
+        } finally {
+            setQuizLoading(false);
+        }
+    };
+
+    const handleAnswer = (optionIndex: number) => {
+        if (selectedAnswer !== null) return; // Prevent double click
+
+        setSelectedAnswer(optionIndex);
+        const isCorrect = optionIndex === quizQuestions[currentQuestionIndex].correctIndex;
+        setAnswerStatus(isCorrect ? 'correct' : 'incorrect');
+
+        if (isCorrect) setScore(s => s + 1);
+
+        // Auto advance after short delay
+        setTimeout(() => {
+            if (currentQuestionIndex < quizQuestions.length - 1) {
+                setCurrentQuestionIndex(i => i + 1);
+                setSelectedAnswer(null);
+                setAnswerStatus(null);
+            } else {
+                setShowResult(true);
+            }
+        }, 1500);
     };
 
     if (loading) return <div className="p-8 text-center animate-pulse text-muted-foreground">Curating your personalized playlist...</div>;
@@ -194,12 +258,96 @@ export default function LearningPage() {
                                 <CardDescription>Test your knowledge of '{activeLesson?.topic}' to verify this skill.</CardDescription>
                             </CardHeader>
                             <CardContent>
-                                <Button variant="outline" className="w-full sm:w-auto">Start Skill Quiz</Button>
+                                <Button variant="outline" className="w-full sm:w-auto" onClick={startQuiz}>
+                                    Start Skill Quiz
+                                </Button>
                             </CardContent>
                         </Card>
                     </div>
                 </div>
             </div>
+
+            {/* Quiz Dialog */}
+            <Dialog open={quizOpen} onOpenChange={setQuizOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Skill Verification Quiz</DialogTitle>
+                        <DialogDescription>Topic: {activeLesson?.topic}</DialogDescription>
+                    </DialogHeader>
+
+                    {quizLoading ? (
+                        <div className="py-12 flex flex-col items-center justify-center space-y-4">
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                            <p className="text-sm text-muted-foreground">Generating questions based on your role...</p>
+                        </div>
+                    ) : showResult ? (
+                        <div className="py-8 text-center space-y-4">
+                            <div className="mx-auto bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center">
+                                <Trophy className="h-8 w-8 text-primary" />
+                            </div>
+                            <div>
+                                <h3 className="text-xl font-bold">Quiz Completed!</h3>
+                                <p className="text-muted-foreground">You scored {score} out of {quizQuestions.length}</p>
+                            </div>
+                            <Button onClick={() => setQuizOpen(false)} className="w-full">
+                                Return to Learning
+                            </Button>
+                        </div>
+                    ) : quizQuestions.length > 0 ? (
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center text-xs text-muted-foreground mb-2">
+                                <span>Question {currentQuestionIndex + 1} of {quizQuestions.length}</span>
+                                <span>Score: {score}</span>
+                            </div>
+
+                            <h3 className="text-lg font-medium leading-snug">
+                                {quizQuestions[currentQuestionIndex].question}
+                            </h3>
+
+                            <div className="space-y-2 mt-4">
+                                {quizQuestions[currentQuestionIndex].options.map((opt: string, idx: number) => {
+                                    let btnClass = "justify-start text-left h-auto py-3";
+                                    if (selectedAnswer !== null) {
+                                        if (idx === quizQuestions[currentQuestionIndex].correctIndex) btnClass += " bg-emerald-100 text-emerald-900 hover:bg-emerald-100 border-emerald-500";
+                                        else if (idx === selectedAnswer) btnClass += " bg-red-100 text-red-900 border-red-500";
+                                        else btnClass += " opacity-50";
+                                    }
+
+                                    return (
+                                        <Button
+                                            key={idx}
+                                            variant="outline"
+                                            className={`w-full ${btnClass}`}
+                                            onClick={() => handleAnswer(idx)}
+                                            disabled={selectedAnswer !== null}
+                                        >
+                                            <div className="flex items-center w-full">
+                                                <span className="w-6 h-6 rounded-full border text-xs flex items-center justify-center mr-3 shrink-0">
+                                                    {String.fromCharCode(65 + idx)}
+                                                </span>
+                                                {opt}
+                                            </div>
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+
+                            {selectedAnswer !== null && (
+                                <div className={`text-sm p-3 rounded-md mt-4 ${answerStatus === 'correct' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                                    <span className="font-semibold">{answerStatus === 'correct' ? 'Correct!' : 'Incorrect.'}</span>
+                                    <span className="ml-1">{quizQuestions[currentQuestionIndex].explanation}</span>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="py-8 text-center text-red-500">
+                            <AlertCircle className="h-8 w-8 mx-auto mb-2" />
+                            Failed to load quiz. Please try again.
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
+
