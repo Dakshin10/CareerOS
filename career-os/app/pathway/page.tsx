@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import ReactFlow, {
     Node,
     Edge,
@@ -209,6 +210,8 @@ export default function RoadmapPage() {
         }
     };
 
+    const router = useRouter();
+
     const onNodesChange = useCallback(
         (changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
         []
@@ -217,6 +220,15 @@ export default function RoadmapPage() {
         (changes: EdgeChange[]) => setEdges((eds) => applyEdgeChanges(changes, eds)),
         []
     );
+
+    const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
+        if (node.data.status === 'locked') {
+            alert("This level is locked. Complete the previous level to unlock it.");
+            return;
+        }
+        // Navigate to learning page with specific module
+        router.push(`/learning?moduleId=${node.id}`);
+    }, [router]);
 
     return (
         <div className="h-full flex flex-col p-6 space-y-4">
@@ -249,6 +261,7 @@ export default function RoadmapPage() {
                     edges={edges}
                     onNodesChange={onNodesChange}
                     onEdgesChange={onEdgesChange}
+                    onNodeClick={onNodeClick}
                     nodeTypes={nodeTypes}
                     fitView
                     attributionPosition="bottom-right"

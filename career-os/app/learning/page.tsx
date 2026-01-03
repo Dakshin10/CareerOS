@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -27,6 +28,8 @@ export default function LearningPage() {
     const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
     const [answerStatus, setAnswerStatus] = useState<'correct' | 'incorrect' | null>(null);
 
+    const searchParams = useSearchParams();
+
     useEffect(() => {
         // Load roadmap and completion state
         const storedRoadmap = localStorage.getItem("careerRoadmap");
@@ -37,8 +40,15 @@ export default function LearningPage() {
         if (storedRoadmap) {
             try {
                 const roadmap = JSON.parse(storedRoadmap);
-                // Find first in-progress, or default to the first node (Level 2)
-                const activeNode = roadmap.find((n: any) => n.status === 'in-progress') || roadmap[0];
+
+                // Allow direct navigation via URL
+                const paramId = searchParams.get('moduleId');
+                let activeNode = roadmap.find((n: any) => n.id === paramId);
+
+                // Fallback: Find first in-progress, or default to the first node (Level 2)
+                if (!activeNode) {
+                    activeNode = roadmap.find((n: any) => n.status === 'in-progress') || roadmap[0];
+                }
 
                 if (activeNode) {
                     setCurrentModule(activeNode);
@@ -53,7 +63,7 @@ export default function LearningPage() {
         } else {
             setLoading(false);
         }
-    }, []);
+    }, [searchParams]);
 
     const fetchLessons = async (module: any) => {
         setLoading(true);
@@ -176,6 +186,41 @@ export default function LearningPage() {
                 setAnswerStatus(null);
             } else {
                 setShowResult(true);
+
+                // CHECK FOR LEVEL COMPLETION
+                // We need to check the final score including this last answer
+                const finalScore = isCorrect ? score + 1 : score;
+                const passed = (finalScore / quizQuestions.length) >= 0.6;
+
+                // Check if all lessons are completed
+                const role = localStorage.getItem("careerTargetRole") || "General";
+                const allLessonsCompleted = lessons.every((_, idx) =>
+                    completedLessons.includes(`${role}_${currentModule.id}_${idx}`)
+                );
+
+                if (passed && allLessonsCompleted) {
+                    // Update Roadmap
+                    try {
+                        const storedRoadmap = localStorage.getItem("careerRoadmap");
+                        if (storedRoadmap) {
+                            const roadmap = JSON.parse(storedRoadmap);
+                            const currentIndex = roadmap.findIndex((n: any) => n.id === currentModule.id);
+
+                            if (currentIndex !== -1) {
+                                // Mark Current Completed
+                                roadmap[currentIndex].status = 'completed';
+
+                                // Unlock Next
+                                if (currentIndex < roadmap.length - 1) {
+                                    roadmap[currentIndex + 1].status = 'in-progress';
+                                }
+
+                                localStorage.setItem("careerRoadmap", JSON.stringify(roadmap));
+                                window.dispatchEvent(new Event("storage")); // Notify Dashboard/Roadmap
+                            }
+                        }
+                    } catch (e) { console.error("Failed to update roadmap", e); }
+                }
             }
         }, 1500);
     };
