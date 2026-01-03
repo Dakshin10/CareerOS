@@ -249,8 +249,10 @@ export default function LearningPage() {
 
                     <div className="flex justify-between items-start gap-4">
                         <div className="space-y-1">
-                            <h1 className="text-2xl font-bold">{activeLesson?.title || activeLesson?.topic}</h1>
-                            <p className="text-muted-foreground">{activeLesson?.channel || "Analysis Pending"}</p>
+                            <h1 className="text-2xl font-bold">{activeLesson?.topic}</h1>
+                            <p className="text-muted-foreground">
+                                {activeLesson?.title} • {activeLesson?.channel || "YouTube"}
+                            </p>
                         </div>
                         <Button
                             size="lg"
