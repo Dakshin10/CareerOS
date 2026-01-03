@@ -195,7 +195,8 @@ export default function SkillDemosPage() {
                         ...p,
                         status: result.score >= 80 ? 'verified' : 'pending', // Strict 80% pass
                         score: result.score,
-                        feedback: result.feedback
+                        feedback: result.feedback,
+                        completedAt: result.score >= 80 ? new Date().toISOString() : undefined
                     };
                 }
                 return p;
