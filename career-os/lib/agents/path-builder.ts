@@ -7,64 +7,147 @@ const getModel = () => new ChatOpenAI({
     temperature: 0.1,
 });
 
+const getDomainData = (role: string) => {
+    const r = role.toLowerCase();
+
+    // 1. AI & Data Ecosystem
+    if (r.includes('ai') || r.includes('artificial') || r.includes('machine learning') || r.includes('ml') || r.includes('neural') || r.includes('deep learning')) {
+        return {
+            l2: ["Python for AI", "Linear Algebra Basics", "Data Handling", "Jupyter Notebooks"],
+            l3: ["Supervised Learning", "Neural Networks Intro", "Scikit-Learn", "Data Visualization"],
+            l4: ["Deep Learning (CNNs/RNNs)", "PyTorch / TensorFlow", "Computer Vision Basics", "NLP Foundations"],
+            l5: ["Transformer Models", "RAG Agentic Systems", "MLOps Pipelines", "Generative AI"]
+        };
+    }
+    if (r.includes('data')) {
+        return {
+            l2: ["Excel & Spreadsheets", "Data Literacy", "SQL Basics", "Statistics 101"],
+            l3: ["Advanced SQL", "Python for Data", "Data Cleaning", "Tableau/PowerBI"],
+            l4: ["Exploratory Analysis", "ETL Pipelines", "Big Data Tools", "A/B Testing"],
+            l5: ["Data Modeling", "Predictive Analytics", "Data Warehousing", "Governance"]
+        };
+    }
+
+    // 2. Cyber Security & Networks
+    if (r.includes('cyber') || r.includes('security') || r.includes('hacking') || r.includes('pentest')) {
+        return {
+            l2: ["Networking Basics (OSI)", "Linux Command Line", "Cyber Ethics", "Virtualization"],
+            l3: ["Network Security", "Cryptography Basics", "Vulnerability Scanning", "Bash Scripting"],
+            l4: ["Ethical Hacking", "SOC Operations", "Incident Response", "Firewall Config"],
+            l5: ["Malware Analysis", "Cloud Security", "Zero Trust Arch", "CISSP Domains"]
+        };
+    }
+    if (r.includes('network') || r.includes('sysadmin') || r.includes('system')) {
+        return {
+            l2: ["Hardware Basics", "IP Addressing", "Windows Server", "Cabling Standards"],
+            l3: ["Routing & Switching", "Active Directory", "Linux Admin", "Network Monitoring"],
+            l4: ["Cloud Networking", "Virtualization (VMware)", "VPN/Firewalls", "Scripting (Powershell)"],
+            l5: ["Hybrid Cloud Arch", "DevSecOps", "Disaster Recovery", "Network Automation"]
+        };
+    }
+
+    // 3. Cloud & DevOps
+    if (r.includes('cloud') || r.includes('aws') || r.includes('azure') || r.includes('devops')) {
+        return {
+            l2: ["Cloud Concepts", "Linux Basics", "Git Version Control", "Shell Scripting"],
+            l3: ["AWS/Azure Core Services", "Docker Basics", "CI/CD Intro", "Server Management"],
+            l4: ["Kubernetes (K8s)", "Terraform (IaC)", "Monitoring (Prometheus)", "Microservices"],
+            l5: ["Cloud Architecture", "Site Reliability Eng", "FinOps", "Multi-Cloud Strategy"]
+        };
+    }
+
+    // 4. Emerging Tech (Blockchain, Quantum, IoT, VR)
+    if (r.includes('block') || r.includes('chain') || r.includes('crypto') || r.includes('web3')) {
+        return {
+            l2: ["Blockchain Theory", "Cryptography", "Decentralization", "Wallets Setup"],
+            l3: ["Smart Contracts", "Solidity/Rust", "Web3.js", "Ethereum VM"],
+            l4: ["DApp Development", "Consensus Algorithms", "DeFi Protocols", "Security Auditing"],
+            l5: ["Zero Knowledge Proofs", "Layer 2 Solutions", "Tokenomics", "Gov Systems"]
+        };
+    }
+    if (r.includes('quantum')) {
+        return {
+            l2: ["Quantum Physics Intro", "Linear Algebra", "Complex Numbers", "Qubit Basics"],
+            l3: ["Quantum Gates", "Q# / Qiskit", "Superposition", "Entanglement"],
+            l4: ["Quantum Algorithms", "Shor's Algorithm", "Error Correction", "Quantum Crypto"],
+            l5: ["Quantum Hardware", "Post-Quantum Crypto", "Research Methods", "QML"]
+        };
+    }
+    if (r.includes('iot') || r.includes('embedded') || r.includes('robot')) {
+        return {
+            l2: ["Electronics Basics", "C Programming", "Arduino/RPi", "Sensors & Actuators"],
+            l3: ["Microcontrollers", "RTOS Basics", "Circuit Design", "IoT Protocols (MQTT)"],
+            l4: ["Embedded Linux", "PCB Design", "Edge Computing", "Motor Control"],
+            l5: ["Robotics Operating Sys", "Industrial IoT", "Firmware Security", "Autonomous Nav"]
+        };
+    }
+    if (r.includes('ar') || r.includes('vr') || r.includes('xr') || r.includes('game')) {
+        return {
+            l2: ["3D Math Basics", "C# / C++", "Unity/Unreal Install", "Game Loop"],
+            l3: ["Asset Integration", "Physics Engines", "Lighting & Shaders", "UI Systems"],
+            l4: ["VR Interaction SDKs", "Multiplayer Netcode", "Performance Opt", "AR Foundation"],
+            l5: ["Graphics Programming", "Procedural Gen", "Spatial Computing", "Metaverse Arch"]
+        };
+    }
+
+    // 5. App Dev & Web
+    if (r.includes('mobile') || r.includes('app') || r.includes('flutter') || r.includes('ios') || r.includes('android')) {
+        return {
+            l2: ["Programming (Dart/Swift)", "Mobile UX Basics", "IDE Setup", "Layouts"],
+            l3: ["State Management", "API Consumption", "Navigation Patterns", "Debugging"],
+            l4: ["Native Modules", "Performance Profiling", "App Store Deploy", "Animations"],
+            l5: ["Architecture Patterns", "CI/CD for Mobile", "Security Best Practices", "Cross-Platform Arch"]
+        };
+    }
+
+    // Default Web/Software
+    return {
+        l2: ["Internet Basics", "HTML5 Structure", "CSS Styling", "VS Code Setup"],
+        l3: ["JavaScript Basics", "Git & GitHub", "Responsive Design", "DOM Manipulation"],
+        l4: ["React / Next.js", "API Integration", "Tailwind CSS", "State Management"],
+        l5: ["System Architecture", "Performance Optimization", "CI/CD Pipelines", "Team Leadership"]
+    };
+};
+
 export async function buildPath(profile: any, targetRole: string) {
     try {
         if (!process.env.OPENAI_API_KEY) throw new Error("Missing OpenAI Key");
 
         const response = await getModel().invoke([
-            new SystemMessage(`You are an NSQF Path Builder. Create a step-by-step career roadmap (L2 to L6) for the target role based on the profile.
-        Output JSON array of nodes:
-        [{
-          "id": "1",
-          "level": "L2",
-          "title": "...",
-          "description": "...",
-          "duration": "2 weeks",
-          "status": "unlocked" | "locked",
-          "topics": ["Topic 1", "Topic 2", "Topic 3"]
-        }, ...]`),
+            new SystemMessage(`You are an NSQF Path Builder Expert. 
+            Create a highly detailed, technical career roadmap (L2 to L6) for the target role: "${targetRole}".
+            
+            We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
+            
+            Output JSON array of nodes:
+            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "...", "topics": [...] }]`),
             new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
         ]);
 
         return JSON.parse(response.content.toString().replace(/```json/g, '').replace(/```/g, '').trim());
     } catch (error) {
-        console.warn("Path Builder Agent failed, returning mock data:", error);
-        // Robust Mock Data matching the expected schema
-        const r = targetRole.toLowerCase();
-        const isDev = r.includes('dev') || r.includes('web') || r.includes('stack') || r.includes('software');
-        const isData = r.includes('data') || r.includes('analy') || r.includes('science') || r.includes('ml') || r.includes('ai');
-        const isDesign = r.includes('design') || r.includes('ui') || r.includes('ux') || r.includes('art');
+        console.warn("Path Builder Agent failed, returning robust domain mock:", error);
+
+        const data = getDomainData(targetRole);
 
         return [
             {
-                id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Understand who is a ${targetRole} and the core fundamentals of the industry.`, duration: "4 weeks", status: "completed",
-                topics: isDev ? ["Internet Basics", "HTML5 Structure", "CSS Styling", "VS Code Setup"] :
-                    isData ? ["Data Literacy", "Excel Basics", "Logical Thinking", "Google Sheets"] :
-                        isDesign ? ["Color Theory", "Typography", "Layout Basics", "Figma Intro"] :
-                            [`Intro to ${targetRole}`, "Core Concepts", "Tools Setup", "Safety Standards"]
+                id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "completed",
+                topics: data.l2
             },
             {
-                id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Skills`, description: "Gain hands-on proficiency with essential daily tools and basic workflows.", duration: "6 weeks", status: "in-progress",
-                topics: isDev ? ["JavaScript Basics", "Git & GitHub", "Responsive Design", "DOM Manipulation"] :
-                    isData ? ["SQL Fundamentals", "Data Cleaning", "Python Basics", "Visualization"] :
-                        isDesign ? ["Figma Mastery", "Wireframing", "Prototyping", "User Research"] :
-                            [`Essential Tools for ${targetRole}`, "Basic Workflows", "Standard Operating Procedures", "Beginner Projects"]
+                id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "in-progress",
+                topics: data.l3
             },
             {
-                id: "3", level: "NSQF Level 4", title: `Associate ${targetRole}`, description: "Execute real-world tasks independently and handle standard requirements.", duration: "8 weeks", status: "locked",
-                topics: isDev ? ["React / Next.js", "API Integration", "Tailwind CSS", "State Management"] :
-                    isData ? ["Pandas & NumPy", "Tableau / PowerBI", "Statistical Analysis", "ETL Pipelines"] :
-                        isDesign ? ["Design Systems", "Interactive Components", "Usability Testing", "Accessibility"] :
-                            ["Project Management Basics", "Client Requirements", "Quality Assurance", "Intermediate Techniques"]
+                id: "3", level: "NSQF Level 4", title: `Professional ${targetRole}`, description: "Independent execution and problem solving.", duration: "10 weeks", status: "locked",
+                topics: data.l4
             },
             {
-                id: "4", level: "NSQF Level 5", title: `Senior ${targetRole}`, description: "Master complex problem solving, architecture, and team leadership.", duration: "12 weeks", status: "locked",
-                topics: isDev ? ["System Architecture", "Performance Optimization", "CI/CD Pipelines", "Team Leadership"] :
-                    isData ? ["Machine Learning", "Big Data Tech", "Advanced Modeling", "Data Strategy"] :
-                        isDesign ? ["Design Strategy", "Brand Architecture", "Team Mentorship", "Complex Flows"] :
-                            ["Advanced System Design", "Team Leadership", "Complex Problem Solving", "Strategic Planning"]
+                id: "4", level: "NSQF Level 5", title: `Senior ${targetRole} Specialist`, description: "Architecture, strategy, and advanced implementations.", duration: "14 weeks", status: "locked",
+                topics: data.l5
             },
-            { id: "5", level: "NSQF Level 6", title: `Lead ${targetRole}`, description: "Leading teams and defining technical strategy.", duration: "16 weeks", status: "locked", topics: ["Executive Strategy", "Innovation Management", "Mentorship", "Industry Leadership"] }
+            { id: "5", level: "NSQF Level 6", title: `Lead ${targetRole} Architect`, description: "Leadership, innovation, and complex systems design.", duration: "16 weeks", status: "locked", topics: ["Executive Strategy", "Innovation", "Mentorship", "Industry Leadership"] }
         ];
     }
 }
