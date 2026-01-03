@@ -120,7 +120,8 @@ export async function buildPath(profile: any, targetRole: string) {
             We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
             
             Output JSON array of nodes:
-            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "...", "topics": [...] }]`),
+            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "in-progress", "topics": [...] }]
+            IMPORTANT: The first node MUST have status 'in-progress'. All subsequent nodes MUST have status 'locked'.`),
             new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
         ]);
 
@@ -132,11 +133,11 @@ export async function buildPath(profile: any, targetRole: string) {
 
         return [
             {
-                id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "completed",
+                id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "in-progress",
                 topics: data.l2
             },
             {
-                id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "in-progress",
+                id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "locked",
                 topics: data.l3
             },
             {

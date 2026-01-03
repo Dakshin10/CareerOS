@@ -37,8 +37,8 @@ export default function LearningPage() {
         if (storedRoadmap) {
             try {
                 const roadmap = JSON.parse(storedRoadmap);
-                // Find first in-progress, or last completed
-                const activeNode = roadmap.find((n: any) => n.status === 'in-progress') || roadmap[roadmap.length - 1];
+                // Find first in-progress, or default to the first node (Level 2)
+                const activeNode = roadmap.find((n: any) => n.status === 'in-progress') || roadmap[0];
 
                 if (activeNode) {
                     setCurrentModule(activeNode);
