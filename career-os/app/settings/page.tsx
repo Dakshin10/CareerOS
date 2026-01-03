@@ -35,9 +35,11 @@ export default function SettingsPage() {
         localStorage.removeItem("careerProfile");
         localStorage.removeItem("careerRoadmap");
         localStorage.removeItem("careerTargetRole");
+        localStorage.removeItem("learningActivity");
+        localStorage.removeItem("completedLessons");
         // Dispatch a custom event so other components can react if needed
         window.dispatchEvent(new Event("storage"));
-        alert("Career Roadmap cache cleared. You can now regenerate your path.");
+        alert("Career Roadmap & Progress cache cleared. You can now regenerate your path.");
     };
 
     if (!mounted) {
