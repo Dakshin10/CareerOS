@@ -22,6 +22,8 @@ const ROLE_NAV_ITEMS = {
         { href: "/portfolio", label: "Skill Demos", icon: MonitorPlay },
         { href: "/memory", label: "My Memory", icon: History },
         { href: "/opportunities", label: "Opportunities", icon: Briefcase },
+        { href: "/resume/builder", label: "Resume Builder", icon: FileText },
+        { href: "/resume/checker", label: "ATS Checker", icon: Shield },
         { href: "/settings", label: "Settings", icon: Settings },
     ],
     trainer: [

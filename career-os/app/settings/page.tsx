@@ -33,6 +33,10 @@ export default function SettingsPage() {
 
     const clearCache = () => {
         localStorage.removeItem("careerProfile");
+        localStorage.removeItem("careerRoadmap");
+        localStorage.removeItem("careerTargetRole");
+        // Dispatch a custom event so other components can react if needed
+        window.dispatchEvent(new Event("storage"));
         alert("Career Roadmap cache cleared. You can now regenerate your path.");
     };
 
