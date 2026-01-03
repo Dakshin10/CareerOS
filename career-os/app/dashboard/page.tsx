@@ -12,11 +12,11 @@ import { useState, useEffect } from "react";
 export default function DashboardPage() {
     const [name, setName] = useState("Learner"); // Default if no profile
     const [role, setRole] = useState("Learner");
-    const [level, setLevel] = useState("NSQF Level 2");
+    const [level, setLevel] = useState("-");
 
     // Stats State
     const [verifiedSkills, setVerifiedSkills] = useState(0);
-    const [totalSkills, setTotalSkills] = useState(1); // Avoid div by 0
+    const [totalSkills, setTotalSkills] = useState(0);
     const [studyHours, setStudyHours] = useState(0);
     const [mounted, setMounted] = useState(false);
     const [activityData, setActivityData] = useState<any[]>([]);
@@ -26,8 +26,13 @@ export default function DashboardPage() {
     useEffect(() => {
         setMounted(true);
 
-        // Hydrate Activity Data
+        // Hydrate Activity Data for Chart
         const logs = JSON.parse(localStorage.getItem("learningActivity") || "[]");
+        // Filter logs to match the current role (or show all if no role stored yet)
+        // This prevents data from previous career paths appearing in the new path's graph
+        const currentRole = localStorage.getItem("careerTargetRole");
+        const filteredLogs = currentRole ? logs.filter((l: any) => l.role === currentRole) : logs;
+
         const last7Days = Array.from({ length: 7 }, (_, i) => {
             const d = new Date();
             d.setDate(d.getDate() - (6 - i));
@@ -35,7 +40,7 @@ export default function DashboardPage() {
         });
 
         const chartData = last7Days.map((date: string) => {
-            const dayLogs = logs.filter((l: any) => l.date === date);
+            const dayLogs = filteredLogs.filter((l: any) => l.date === date);
             const totalMinutes = dayLogs.reduce((acc: number, curr: any) => acc + (curr.duration || 0), 0);
             return {
                 date: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
@@ -86,9 +91,15 @@ export default function DashboardPage() {
                 const roadmap = JSON.parse(storedRoadmap);
 
                 // Calculate level
+                // Calculate level
                 const completedNodes = roadmap.filter((n: any) => n.status === 'completed');
                 const lastCompleted = completedNodes[completedNodes.length - 1];
-                if (lastCompleted) setLevel(lastCompleted.level || "NSQF Level 2");
+
+                if (lastCompleted) {
+                    setLevel(lastCompleted.level || "NSQF Level 2");
+                } else if (roadmap.length > 0) {
+                    setLevel("NSQF Level 2");
+                }
 
                 // Calculate Total Expected Skills (Approx 4 topics per module)
                 let totalTopics = 0;
@@ -125,7 +136,7 @@ export default function DashboardPage() {
 
     if (!mounted) return <div className="p-8 text-center animate-pulse text-muted-foreground">Loading specific dashboard data...</div>;
 
-    const skillProgress = Math.round((verifiedSkills / totalSkills) * 100);
+    const skillProgress = totalSkills > 0 ? Math.round((verifiedSkills / totalSkills) * 100) : 0;
 
     return (
         <div className="p-8 space-y-8 animate-in fade-in duration-500">
@@ -161,7 +172,7 @@ export default function DashboardPage() {
                         <Target className="h-4 w-4 text-emerald-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{verifiedSkills} / {totalSkills}</div>
+                        <div className="text-2xl font-bold">{totalSkills > 0 ? `${verifiedSkills} / ${totalSkills}` : "-"}</div>
                         <Progress value={skillProgress} className="h-2 mt-2" />
                         <p className="text-xs text-muted-foreground mt-1">{skillProgress}% of roadmap completed</p>
                     </CardContent>
