@@ -101,6 +101,17 @@ export default function LearningPage() {
             const newCompleted = [...completedLessons, lessonId];
             setCompletedLessons(newCompleted);
             localStorage.setItem("completedLessons", JSON.stringify(newCompleted));
+
+            // Log activity for Dashboard Graph
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const activityLog = JSON.parse(localStorage.getItem("learningActivity") || "[]");
+                // Default 45 mins per lesson or use lesson.duration if parsed
+                activityLog.push({ date: today, duration: 45, topic: activeLesson?.topic });
+                localStorage.setItem("learningActivity", JSON.stringify(activityLog));
+            } catch (e) {
+                console.error("Failed to log activity", e);
+            }
         }
 
         // Auto advance
