@@ -11,6 +11,7 @@ export async function POST(req: Request) {
         }
 
         // 1. AI Evaluation
+        console.log("DEBUG: Checking OpenAI Key...", process.env.OPENAI_API_KEY ? "Present" : "Missing");
         const result = await evaluateProject(project, files);
 
         // 2. Save to DB (if available)
