@@ -9,26 +9,23 @@ interface ModelConfig {
     temperature?: number;
     modelName?: string;
     jsonMode?: boolean;
+    overrideKeyName?: string; // e.g. 'ATS_GOOGLE_KEY'
 }
 
 export class ModelFactory {
     static getModel(config: ModelConfig = {}): BaseChatModel {
-        const openAIKey = process.env.OPENAI_API_KEY;
-        const googleKey = process.env.GOOGLE_API_KEY;
+        // 1. Try Specific Override Key first
+        let specificKey = config.overrideKeyName ? process.env[config.overrideKeyName] : undefined;
 
-        // PRIORITIZE GOOGLE GEMINI if key exists (since OpenAI is hitting 429)
-        if (googleKey) {
-            console.log("Using AI Provider: Google Gemini");
-            return new ChatGoogleGenerativeAI({
-                model: "gemini-2.0-flash",
-                maxOutputTokens: 2048,
-                apiKey: googleKey,
-                temperature: config.temperature ?? 0.7,
-            }) as BaseChatModel;
-        }
+        const openAIKey = specificKey || process.env.OPENAI_API_KEY || process.env.OPEN_AI_API_KEY;
+        const googleKey = specificKey || process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
 
-        // Fallback to OpenAI
-        if (openAIKey) {
+        const isOpenAIValid = openAIKey?.startsWith('sk-');
+        const isGoogleValid = googleKey?.startsWith('AIza');
+
+        // Allow explicit override if needed, but defaults to checking validity
+
+        if (isOpenAIValid) {
             console.log("Using AI Provider: OpenAI");
             return new ChatOpenAI({
                 modelName: "gpt-4o-mini",
@@ -38,6 +35,29 @@ export class ModelFactory {
             }) as BaseChatModel;
         }
 
-        throw new Error("No valid AI API Keys found (Checked OPENAI_API_KEY and GOOGLE_API_KEY).");
+        // Handle Fallback / Misconfiguration: User put Google Key in OpenAI variable
+        if (openAIKey?.startsWith('AIza')) {
+            console.warn("⚠️ DETECTED GOOGLE GEMINI KEY IN OPENAI_API_KEY VARIABLE. Switching to Google Provider.");
+            return new ChatGoogleGenerativeAI({
+                model: "gemini-flash-latest",
+                maxOutputTokens: 2048,
+                apiKey: openAIKey,
+                temperature: config.temperature ?? 0.7,
+                maxRetries: 0,
+            }) as BaseChatModel;
+        }
+
+        if (isGoogleValid) {
+            console.log("Using AI Provider: Google Gemini");
+            return new ChatGoogleGenerativeAI({
+                model: "gemini-flash-latest",
+                maxOutputTokens: 2048,
+                apiKey: googleKey,
+                temperature: config.temperature ?? 0.7,
+                maxRetries: 0,
+            }) as BaseChatModel;
+        }
+
+        throw new Error("No valid AI API Keys found. Please set OPENAI_API_KEY (starts with 'sk-') or GOOGLE_API_KEY (starts with 'AIza') in .env.local");
     }
 }

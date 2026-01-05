@@ -14,24 +14,27 @@ export async function POST(req: Request) {
         console.log("DEBUG: Checking OpenAI Key...", process.env.OPENAI_API_KEY ? "Present" : "Missing");
         const result = await evaluateProject(project, files);
 
-        // 2. Save to DB (if available)
-        try {
-            await db.sql`
-                INSERT INTO skill_demos (learner_id, project_title, skill_name, score, ai_feedback, verified, nsqf_level)
-                VALUES (
-                    ${learnerId || '00000000-0000-0000-0000-000000000000'}, 
-                    ${project.title}, 
-                    'Project Demo', 
-                    ${result.score}, 
-                    ${result.feedback}, 
-                    ${result.score >= 80}, 
-                    ${project.level || 0}
-                );
-            `;
-        } catch (dbError) {
-            console.warn("DB Save failed (running locally?):", dbError);
-            // Non-blocking for local dev if DB isn't set up perfectly
+        // 2. Save to DB (Disabled for local dev speed)
+        /*
+        if (process.env.POSTGRES_URL) {
+            try {
+                await db.sql`
+                    INSERT INTO skill_demos (learner_id, project_title, skill_name, score, ai_feedback, verified, nsqf_level)
+                    VALUES (
+                        ${learnerId || '00000000-0000-0000-0000-000000000000'}, 
+                        ${project.title}, 
+                        'Project Demo', 
+                        ${result.score}, 
+                        ${result.feedback}, 
+                        ${result.score >= 80}, 
+                        ${project.level || 0}
+                    );
+                `;
+            } catch (dbError) {
+                console.warn("DB Save failed:", dbError);
+            }
         }
+        */
 
         return NextResponse.json(result);
     } catch (error) {

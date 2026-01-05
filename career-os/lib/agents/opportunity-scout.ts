@@ -1,11 +1,11 @@
-import { ChatOpenAI } from '@langchain/openai';
+import { ModelFactory } from './model-factory';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { fetchInternships, fetchHackathons, fetchRapidAPIJobs } from '../services/job-sources';
 
 // Lazy init
-const getModel = () => new ChatOpenAI({
-    modelName: "gpt-4o-mini",
+const getModel = () => ModelFactory.getModel({
     temperature: 0.7,
+    overrideKeyName: 'SCOUT_GOOGLE_KEY'
 });
 
 export async function findOpportunities(profile: any, skills: string[]) {
@@ -21,7 +21,7 @@ export async function findOpportunities(profile: any, skills: string[]) {
     const realOpportunities = [...internships, ...hackathons, ...rapidApiJobs];
 
     try {
-        if (!process.env.OPENAI_API_KEY) throw new Error("Missing OpenAI Key");
+        // Validation removed: ModelFactory handles key checks internally
 
         // 2. Fetch AI Data (Supplement)
         const countNeeded = Math.max(2, 6 - realOpportunities.length); // Get at least some, or fill gap
