@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
         if (!process.env.OPENAI_API_KEY || String(error).includes("401")) {
             console.warn("Returning mock data due to missing/invalid OpenAI API Key");
             return NextResponse.json({
-                score: 85,
+                score: 75,
                 strengths: ["Clean layout", "Good use of action verbs", "Relevant education section"],
                 issues: ["Missing metrics in experience", "Some formatting inconsistencies"],
                 improvements: ["Add quantifiable results (e.g., 'increased sales by 20%')", "Standardize date formats"]

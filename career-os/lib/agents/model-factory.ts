@@ -39,7 +39,7 @@ export class ModelFactory {
         if (openAIKey?.startsWith('AIza')) {
             console.warn("⚠️ DETECTED GOOGLE GEMINI KEY IN OPENAI_API_KEY VARIABLE. Switching to Google Provider.");
             return new ChatGoogleGenerativeAI({
-                model: "gemini-flash-latest",
+                model: "gemini-1.5-flash",
                 maxOutputTokens: 2048,
                 apiKey: openAIKey,
                 temperature: config.temperature ?? 0.7,
@@ -50,7 +50,7 @@ export class ModelFactory {
         if (isGoogleValid) {
             console.log("Using AI Provider: Google Gemini");
             return new ChatGoogleGenerativeAI({
-                model: "gemini-flash-latest",
+                model: "gemini-1.5-flash",
                 maxOutputTokens: 2048,
                 apiKey: googleKey,
                 temperature: config.temperature ?? 0.7,
