@@ -81,7 +81,7 @@ async function generateTailoredResume(state: ATSState) {
         // Fallback: Use the ORIGINAL profile so the user still gets a PDF
         return {
             optimizedResume: state.userProfile, // Crucial Fallback
-            atsScore: 70,
+            atsScore: 75,
             feedback: ["AI Optimization unavailable (Rate Limit). Using original profile."]
         };
     }
