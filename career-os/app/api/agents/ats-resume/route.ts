@@ -32,17 +32,12 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         console.error('ATS Agent Error:', error);
 
-        // Fallback for demo/prototype
+        /* 
+        // Logic removed - ModelFactory handles provider selection/fallback internally.
         if (!process.env.OPENAI_API_KEY || String(error).includes("401") || String(error).includes("OpenAI")) {
-            console.warn("Returning mock data for ATS Resume due to error/missing key");
-            return NextResponse.json({
-                atsScore: 92,
-                feedback: "Great match! Your resume highlights the required skills effectively.",
-                optimizedResume: "John Doe\nSoftware Engineer\n...",
-                keywords: ["React", "TypeScript", "Next.js"],
-                pdfBase64: null // Frontend handles null gracefully
-            });
+             // ... Mock Data Logic ...
         }
+        */
 
         return NextResponse.json({ error: 'Failed to process resume' }, { status: 500 });
     }

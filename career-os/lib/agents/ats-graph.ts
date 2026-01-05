@@ -1,5 +1,5 @@
 import { StateGraph, END, START } from '@langchain/langgraph';
-import { ChatOpenAI } from '@langchain/openai';
+import { ModelFactory } from '@/lib/agents/model-factory'; // Updated import
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 import { generateResumePDF } from '@/lib/pdf-generator';
@@ -15,74 +15,71 @@ interface ATSState {
     pdfBuffer?: Buffer;
 }
 
-// Initialize LLM
-const model = new ChatOpenAI({
-    modelName: "gpt-4o-mini", // Using the one specified in prompt
+// Initialize LLM via Factory (Supports Google & OpenAI)
+const model = ModelFactory.getModel({
     temperature: 0,
+    jsonMode: true,
+    overrideKeyName: 'ATS_GOOGLE_KEY'
 });
 
 // Nodes
 
 async function extractKeywords(state: ATSState) {
     const response = await model.invoke([
-        new SystemMessage("You are an expert ATS (Applicant Tracking System) parser. Extract the top 20 most important technical and soft skill keywords from the job description."),
+        new SystemMessage("You are an expert ATS (Applicant Tracking System) parser. Extract the top 20 most important technical and soft skill keywords from the job description. Return ONLY comma-separated keywords."),
         new HumanMessage(`Job Description:\n${state.jobDescription}`),
     ]);
 
-    // Simple parsing for demo (in production, use structured output)
     const keywords = response.content.toString().split(',').map(k => k.trim());
     return { keywords };
 }
 
-async function optimizeResume(state: ATSState) {
+async function generateTailoredResume(state: ATSState) {
+    // COMBINED STEP: Optimize AND Score in one go to save time (latency reduction)
     const response = await model.invoke([
-        new SystemMessage("You are an expert Resume Writer. Optimize the user's profile to target the extracted keywords. Do not fabricate experience, but highlight relevant projects and skills. Return the result as valid JSON matching the ResumeData structure."),
+        new SystemMessage(`You are an expert Resume Writer and ATS Scorer. 
+        1. Optimize the user's profile to target the extracted keywords.
+        2. Score the result (0-100) based on relevance.
+        3. Provide specific feedback.
+        
+        Return valid JSON only.`),
         new HumanMessage(`
-      User Profile: ${JSON.stringify(state.userProfile)}
-      Target Keywords: ${state.keywords.join(', ')}
-      
-      Output JSON format:
-      {
-        "personalInfo": {...},
-        "education": [...],
-        "experience": [...],
-        "skills": ["skill1", ...],
-        "projects": [...]
-      }
-    `),
+        User Profile: ${JSON.stringify(state.userProfile)}
+        Target Keywords: ${state.keywords.join(', ')}
+        
+        Output JSON format:
+        {
+            "optimizedResume": {
+                "personalInfo": {...},
+                "education": [...],
+                "experience": [...],
+                "skills": ["skill1", ...],
+                "projects": [...]
+            },
+            "atsScore": <number>,
+            "feedback": ["point 1", "point 2"]
+        }`)
     ]);
 
-    // Clean and parse JSON
     let content = response.content.toString();
     content = content.replace(/```json/g, '').replace(/```/g, '').trim();
-    const optimizedResume = JSON.parse(content);
 
-    return { optimizedResume };
-}
-
-async function scoreResume(state: ATSState) {
-    const response = await model.invoke([
-        new SystemMessage("You are an ATS Scoring Engine. Compare the optimized resume against the keywords. Provide a score (0-100) and feedback improvements."),
-        new HumanMessage(`
-      Optimized Resume: ${JSON.stringify(state.optimizedResume)}
-      Target Keywords: ${state.keywords.join(', ')}
-      
-      Output format:
-      Score: <number>
-      Feedback: <bullet point list>
-    `),
-    ]);
-
-    const output = response.content.toString();
-    const scoreMatch = output.match(/Score:\s*(\d+)/);
-    const score = scoreMatch ? parseInt(scoreMatch[1]) : 75;
-    const feedback = output.split('Feedback:')[1]?.trim().split('\n').filter(l => l.trim().length > 0) || ["Review formatting"];
-
-    return { atsScore: score, feedback };
+    try {
+        const result = JSON.parse(content);
+        return {
+            optimizedResume: result.optimizedResume,
+            atsScore: result.atsScore || 85,
+            feedback: result.feedback || ["Resume optimized for identified keywords."]
+        };
+    } catch (e) {
+        console.error("JSON Parse Error", e);
+        // Fallback
+        return { atsScore: 70, feedback: ["Error parsing AI response, but keywords extracted."] };
+    }
 }
 
 async function generatePDF(state: ATSState) {
-    const buffer = await generateResumePDF(state.optimizedResume);
+    const buffer = await generateResumePDF(state.optimizedResume || state.userProfile);
     return { pdfBuffer: buffer };
 }
 
@@ -97,17 +94,13 @@ const workflow = new StateGraph<ATSState>({
         feedback: { value: (x, y) => y ?? x, default: () => [] },
         pdfBuffer: { value: (x, y) => y ?? x, default: () => undefined },
     }
-});
-
-workflow.addNode("extract_keywords", extractKeywords);
-workflow.addNode("optimize_resume", optimizeResume);
-workflow.addNode("score_resume", scoreResume);
-workflow.addNode("generate_pdf", generatePDF);
-
-workflow.addEdge(START, "extract_keywords");
-workflow.addEdge("extract_keywords", "optimize_resume");
-workflow.addEdge("optimize_resume", "score_resume");
-workflow.addEdge("score_resume", "generate_pdf");
-workflow.addEdge("generate_pdf", END);
+})
+    .addNode("extract_keywords", extractKeywords)
+    .addNode("generate_tailored_resume", generateTailoredResume) // Combined node
+    .addNode("generate_pdf", generatePDF)
+    .addEdge(START, "extract_keywords")
+    .addEdge("extract_keywords", "generate_tailored_resume")
+    .addEdge("generate_tailored_resume", "generate_pdf")
+    .addEdge("generate_pdf", END);
 
 export const atsGraph = workflow.compile();

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { profileLearner } from '@/lib/agents/profiler';
 import { buildPath } from '@/lib/agents/path-builder';
-import { verifySkill } from '@/lib/agents/skill-coach';
+// import { verifySkill } from '@/lib/agents/skill-coach';
 import { findOpportunities } from '@/lib/agents/opportunity-scout';
 
 // Consolidated Route Handler for multiple simple agents
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ age
             case 'path-builder':
                 result = await buildPath(body.profile, body.targetRole);
                 break;
-            case 'skill-coach':
-                result = await verifySkill(body.skill, body.proofUrl, body.proofText);
-                break;
+            // case 'skill-coach':
+            //     result = await verifySkill(body.skill, body.proofUrl, body.proofText);
+            //     break;
             case 'opportunity-scout':
                 result = await findOpportunities(body.profile, body.skills);
                 break;

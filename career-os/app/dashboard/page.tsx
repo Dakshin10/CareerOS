@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp } from "lucide-react";
+import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp, Lock } from "lucide-react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, YAxis } from 'recharts';
 
@@ -184,7 +184,7 @@ export default function DashboardPage() {
                         <Activity className="h-4 w-4 text-blue-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{jobs.length}</div>
+                        <div className="text-2xl font-bold">{(level.includes("Level 2") || level === "-") ? 0 : jobs.length}</div>
                         <p className="text-xs text-muted-foreground">Updated in real-time</p>
                     </CardContent>
                 </Card>
@@ -258,7 +258,20 @@ export default function DashboardPage() {
                     </CardHeader>
                     <CardContent className="flex-1 overflow-auto max-h-[300px] pr-2">
                         <div className="space-y-4">
-                            {jobs.length > 0 ? (
+                            {(level.includes("Level 2") || level === "-") ? (
+                                <div className="flex flex-col items-center justify-center h-full space-y-3 text-muted-foreground py-10 opacity-80">
+                                    <div className="bg-muted p-3 rounded-full">
+                                        <Lock className="h-6 w-6 text-muted-foreground" />
+                                    </div>
+                                    <div className="text-center space-y-1">
+                                        <p className="font-semibold text-foreground">Opportunities Locked</p>
+                                        <p className="text-xs max-w-[200px] mx-auto">Reach <span className="text-primary font-bold">NSQF Level 3</span> to unlock internship & job opportunities.</p>
+                                    </div>
+                                    <Button variant="outline" size="sm" className="mt-2" asChild>
+                                        <Link href="/learning">Continue Learning</Link>
+                                    </Button>
+                                </div>
+                            ) : jobs.length > 0 ? (
                                 jobs.slice(0, 4).map((job, i) => (
                                     <div key={i} className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0">
                                         <div className="space-y-1">
