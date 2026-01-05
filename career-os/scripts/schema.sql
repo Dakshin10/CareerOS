@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS skill_demos (
   feedback TEXT
 );
 
+-- Update skill_demos with new fields for Project System
+ALTER TABLE skill_demos ADD COLUMN IF NOT EXISTS nsqf_level INTEGER;
+ALTER TABLE skill_demos ADD COLUMN IF NOT EXISTS project_title TEXT;
+ALTER TABLE skill_demos ADD COLUMN IF NOT EXISTS expected_outcomes JSONB;
+ALTER TABLE skill_demos ADD COLUMN IF NOT EXISTS ai_feedback TEXT;
+
 -- Opportunities
 CREATE TABLE IF NOT EXISTS opportunities (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
