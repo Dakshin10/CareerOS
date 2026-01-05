@@ -47,7 +47,7 @@ export default function OpportunitiesPage() {
             const targetRole = localStorage.getItem("careerTargetRole") || "Software Engineer";
             setRole(targetRole);
 
-            const res = await fetch('/api/agents/opportunity-scout', {
+            const res = await fetch('/api/opportunities/match', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
