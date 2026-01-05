@@ -43,17 +43,27 @@ async function scrapeYouTube(topic: string, role: string) {
     let browser;
     try {
         browser = await puppeteer.launch({
-            headless: true,
-            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-features=site-per-process']
+            headless: true, // "new" is default in recent versions, explicitly true is fine
+            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-features=site-per-process', '--disable-gpu']
         });
         const page = await browser.newPage();
 
+        // 1. Optimize: Block Resources (Images, Fonts, CSS)
+        await page.setRequestInterception(true);
+        page.on('request', (req) => {
+            if (['image', 'stylesheet', 'font', 'media'].includes(req.resourceType())) {
+                req.abort();
+            } else {
+                req.continue();
+            }
+        });
+
         // Search query optimized for tutorials
         const query = encodeURIComponent(`${topic} tutorial ${role}`);
-        await page.goto(`https://www.youtube.com/results?search_query=${query}`, { waitUntil: 'networkidle2' });
+        await page.goto(`https://www.youtube.com/results?search_query=${query}`, { waitUntil: 'domcontentloaded' }); // Faster than networkidle2
 
-        // Wait for results - increased timeout
-        await page.waitForSelector('ytd-video-renderer', { timeout: 15000 });
+        // Wait for results - Reduced timeout for Fail-Fast
+        await page.waitForSelector('ytd-video-renderer', { timeout: 8000 });
 
         // Extract first video details
         const videoData = await page.evaluate(() => {
