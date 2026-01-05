@@ -8,89 +8,133 @@ interface ResumeData {
     projects: any[];
 }
 
-export async function generateResumePDF(data: ResumeData): Promise<Buffer> {
+// Latex-style PDF Generation
+// Latex-style PDF Generation
+export async function generateResumePDF(data: any): Promise<Buffer> {
     const browser = await puppeteer.launch({
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
     });
     const page = await browser.newPage();
 
-    // Create a clean, ATS-friendly HTML template
+    // Data can come as { personalInfo: { name: ... } } OR flattened { name: ... }
+    const info = data?.personalInfo || data || {};
+    const name = info.name || "Candidate Name";
+    const email = info.email || "";
+    const phone = info.phone || "";
+    const links = info.links || [];
+    const skills = data.skills || info.skills || [];
+    const experience = data.experience || info.experience || [];
+    const projects = data.projects || info.projects || [];
+    const education = data.education || info.education || [];
+
     const htmlContent = `
     <!DOCTYPE html>
-    <html lang="en">
+    <html>
     <head>
-      <meta charset="UTF-8">
-      <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; }
-        h1 { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
-        h2 { border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-top: 20px; font-size: 18px; text-transform: uppercase; }
-        .contact-info { margin-bottom: 20px; }
-        .section-item { margin-bottom: 15px; }
-        .section-header { font-weight: bold; }
-        .date { float: right; color: #666; }
-        ul { margin-top: 5px; padding-left: 20px; }
-        .skills-list { display: flex; flex-wrap: wrap; gap: 10px; }
-      </style>
+        <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+        <style>
+            body { 
+                font-family: 'Lato', sans-serif; 
+                margin: 0; 
+                padding: 40px; 
+                color: #333; 
+                line-height: 1.5;
+                font-size: 11pt;
+            }
+            .header { text-align: center; margin-bottom: 20px; }
+            .name { font-size: 24pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+            .contact { font-size: 10pt; color: #555; }
+            
+            h2 {
+                font-size: 14pt;
+                text-transform: uppercase;
+                border-bottom: 1px solid #333;
+                margin-top: 20px;
+                margin-bottom: 10px;
+                letter-spacing: 1px;
+                font-weight: 700;
+            }
+            
+            .section-item { margin-bottom: 12px; }
+            .item-header { display: flex; justify-content: space-between; font-weight: 700; font-size: 11pt; }
+            .item-sub { display: flex; justify-content: space-between; font-style: italic; font-size: 10pt; color: #444; margin-bottom: 4px; }
+            
+            ul { margin: 0; padding-left: 18px; }
+            li { margin-bottom: 2px; font-size: 10.5pt; }
+            
+            .skills-list { display: flex; flex-wrap: wrap; gap: 8px; font-size: 10.5pt; }
+        </style>
     </head>
     <body>
-      <h1>${data.personalInfo.name}</h1>
-      <div class="contact-info">
-        ${data.personalInfo.email} | ${data.personalInfo.phone || ''} | ${data.personalInfo.location || ''}
-        <br>
-        ${data.personalInfo.links ? data.personalInfo.links.join(' | ') : ''}
-      </div>
-
-      <h2>Summary</h2>
-      <p>${data.personalInfo.summary || ''}</p>
-
-      <h2>Skills</h2>
-      <div>${data.skills.join(', ')}</div>
-
-      <h2>Experience</h2>
-      ${data.experience.map(exp => `
-        <div class="section-item">
-          <div class="section-header">
-            ${exp.role} at ${exp.company}
-            <span class="date">${exp.startDate} - ${exp.endDate}</span>
-          </div>
-          <ul>
-            ${exp.points ? exp.points.map((p: string) => `<li>${p}</li>`).join('') : ''}
-          </ul>
+        <div class="header">
+            <div class="name">${name}</div>
+            <div class="contact">
+                ${phone} | 
+                <a href="mailto:${email}" style="color: inherit; text-decoration: none;">${email}</a> | 
+                ${links.join(" | ")}
+            </div>
         </div>
-      `).join('')}
 
-      <h2>Projects</h2>
-      ${data.projects.map(proj => `
-        <div class="section-item">
-          <div class="section-header">
-            ${proj.name}
-            ${proj.link ? `| <a href="${proj.link}">${proj.link}</a>` : ''}
-          </div>
-          <p>${proj.description}</p>
-          <ul>
-            ${proj.points ? proj.points.map((p: string) => `<li>${p}</li>`).join('') : ''}
-          </ul>
-        </div>
-      `).join('')}
+        <h2>Education</h2>
+        ${education.map((edu: any) => `
+            <div class="section-item">
+                <div class="item-header">
+                    <span>${edu.institution || "University"}</span>
+                    <span>${edu.year || ""}</span>
+                </div>
+                <div class="item-sub">
+                    <span>${edu.degree || "Degree"}</span>
+                    <span>${edu.location || ""}</span>
+                </div>
+            </div>
+        `).join('')}
 
-      <h2>Education</h2>
-      ${data.education.map(edu => `
-        <div class="section-item">
-          <div class="section-header">
-            ${edu.degree}
-            <span class="date">${edu.year}</span>
-          </div>
-          <div>${edu.institution}</div>
+        <h2>Experience</h2>
+        ${experience.length > 0 ? experience.map((exp: any) => `
+            <div class="section-item">
+                <div class="item-header">
+                    <span>${exp.company || "Company"}</span>
+                    <span>${exp.startDate || ""} - ${exp.endDate || ""}</span>
+                </div>
+                <div class="item-sub">
+                    <span>${exp.role || "Role"}</span>
+                    <span>${exp.location || ""}</span>
+                </div>
+                <ul>
+                    ${(exp.points || []).map((p: string) => `<li>${p}</li>`).join('')}
+                </ul>
+            </div>
+        `).join('') : '<p style="font-style:italic; color:#777;">Fresher / No corporate experience yet.</p>'}
+
+        <h2>Projects</h2>
+        ${projects.map((proj: any) => `
+            <div class="section-item">
+                <div class="item-header">
+                    <span>${proj.name || "Project"}</span>
+                    <span></span>
+                </div>
+                <div class="item-sub">
+                    <span>${proj.description || ""}</span>
+                </div>
+                <ul>
+                     ${(proj.points || []).map((p: string) => `<li>${p}</li>`).join('')}
+                </ul>
+            </div>
+        `).join('')}
+
+        <h2>Technical Skills</h2>
+        <div class="skills-list">
+            <span><strong>Languages/Tools:</strong> ${skills.join(", ")}</span>
         </div>
-      `).join('')}
+
     </body>
     </html>
-  `;
+    `;
 
     await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-    const pdfBuffer = await page.pdf({ format: 'A4', margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' } });
+    const pdf = await page.pdf({ format: 'A4', printBackground: true, margin: { top: '0.5in', right: '0.5in', bottom: '0.5in', left: '0.5in' } });
 
     await browser.close();
-    return Buffer.from(pdfBuffer);
+    return Buffer.from(pdf);
 }

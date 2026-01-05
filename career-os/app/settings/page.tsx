@@ -146,6 +146,21 @@ export default function SettingsPage() {
                             Clear Cache
                         </Button>
                     </div>
+                    <div className="flex items-center justify-between pt-4 border-t">
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium text-red-600">Delete Account</p>
+                            <p className="text-xs text-muted-foreground">Permanently remove all your data and sign out.</p>
+                        </div>
+                        <Button variant="destructive" size="sm" onClick={() => {
+                            if (confirm("Are you sure? This will delete all your progress and profile data.")) {
+                                localStorage.clear();
+                                signOut();
+                            }
+                        }}>
+                            <LogOut className="w-4 h-4 mr-2" />
+                            Delete Data
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
 

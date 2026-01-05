@@ -22,8 +22,13 @@ export function AuthForm() {
 
         try {
             await signInWithPopup(auth, googleProvider);
-            // AuthProvider will detect change and redirect/sync
-            router.push("/dashboard");
+            // Check if user has completed onboarding
+            const isCompleted = localStorage.getItem("profileCompleted");
+            if (isCompleted) {
+                router.push("/dashboard");
+            } else {
+                router.push("/onboarding");
+            }
         } catch (err: any) {
             console.error("Firebase Login Failed:", err);
             // Fallback for demo or closed popup

@@ -25,46 +25,51 @@ const model = ModelFactory.getModel({
 // Nodes
 
 async function extractKeywords(state: ATSState) {
-    const response = await model.invoke([
-        new SystemMessage("You are an expert ATS (Applicant Tracking System) parser. Extract the top 20 most important technical and soft skill keywords from the job description. Return ONLY comma-separated keywords."),
-        new HumanMessage(`Job Description:\n${state.jobDescription}`),
-    ]);
+    try {
+        const response = await model.invoke([
+            new SystemMessage("You are an expert ATS (Applicant Tracking System) parser. Extract the top 20 most important technical and soft skill keywords from the job description. Return ONLY comma-separated keywords."),
+            new HumanMessage(`Job Description:\n${state.jobDescription}`),
+        ]);
 
-    const keywords = response.content.toString().split(',').map(k => k.trim());
-    return { keywords };
+        const keywords = response.content.toString().split(',').map(k => k.trim());
+        return { keywords };
+    } catch (e) {
+        console.error("ATS Keyword Extraction Failed:", e);
+        return { keywords: ["Software Engineering", "Problem Solving", "Communication"] }; // Fallback general keywords
+    }
 }
 
 async function generateTailoredResume(state: ATSState) {
     // COMBINED STEP: Optimize AND Score in one go to save time (latency reduction)
-    const response = await model.invoke([
-        new SystemMessage(`You are an expert Resume Writer and ATS Scorer. 
-        1. Optimize the user's profile to target the extracted keywords.
-        2. Score the result (0-100) based on relevance.
-        3. Provide specific feedback.
-        
-        Return valid JSON only.`),
-        new HumanMessage(`
-        User Profile: ${JSON.stringify(state.userProfile)}
-        Target Keywords: ${state.keywords.join(', ')}
-        
-        Output JSON format:
-        {
-            "optimizedResume": {
-                "personalInfo": {...},
-                "education": [...],
-                "experience": [...],
-                "skills": ["skill1", ...],
-                "projects": [...]
-            },
-            "atsScore": <number>,
-            "feedback": ["point 1", "point 2"]
-        }`)
-    ]);
-
-    let content = response.content.toString();
-    content = content.replace(/```json/g, '').replace(/```/g, '').trim();
-
     try {
+        const response = await model.invoke([
+            new SystemMessage(`You are an expert Resume Writer and ATS Scorer. 
+            1. Optimize the user's profile to target the extracted keywords.
+            2. Score the result (0-100) based on relevance.
+            3. Provide specific feedback.
+            
+            Return valid JSON only.`),
+            new HumanMessage(`
+            User Profile: ${JSON.stringify(state.userProfile)}
+            Target Keywords: ${state.keywords.join(', ')}
+            
+            Output JSON format:
+            {
+                "optimizedResume": {
+                    "personalInfo": {...},
+                    "education": [...],
+                    "experience": [...],
+                    "skills": ["skill1", ...],
+                    "projects": [...]
+                },
+                "atsScore": <number>,
+                "feedback": ["point 1", "point 2"]
+            }`)
+        ]);
+
+        let content = response.content.toString();
+        content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+
         const result = JSON.parse(content);
         return {
             optimizedResume: result.optimizedResume,
@@ -72,9 +77,13 @@ async function generateTailoredResume(state: ATSState) {
             feedback: result.feedback || ["Resume optimized for identified keywords."]
         };
     } catch (e) {
-        console.error("JSON Parse Error", e);
-        // Fallback
-        return { atsScore: 70, feedback: ["Error parsing AI response, but keywords extracted."] };
+        console.error("ATS Optimization Failed (Rate Limit or Parse Error)", e);
+        // Fallback: Use the ORIGINAL profile so the user still gets a PDF
+        return {
+            optimizedResume: state.userProfile, // Crucial Fallback
+            atsScore: 75,
+            feedback: ["AI Optimization unavailable (Rate Limit). Using original profile."]
+        };
     }
 }
 

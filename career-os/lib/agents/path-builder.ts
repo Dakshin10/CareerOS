@@ -9,9 +9,10 @@ const getModel = () => new ChatOpenAI({
 
 const getDomainData = (role: string) => {
     const r = role.toLowerCase();
+    const has = (keyword: string) => new RegExp(`\\b${keyword}\\b`, 'i').test(r);
 
     // 1. AI & Data Ecosystem
-    if (r.includes('ai') || r.includes('artificial') || r.includes('machine learning') || r.includes('ml') || r.includes('neural') || r.includes('deep learning')) {
+    if (has('ai') || r.includes('artificial') || r.includes('machine learning') || has('ml') || r.includes('neural') || r.includes('deep learning')) {
         return {
             l2: ["Python for AI", "Linear Algebra Basics", "Data Handling", "Jupyter Notebooks"],
             l3: ["Supervised Learning", "Neural Networks Intro", "Scikit-Learn", "Data Visualization"],
@@ -19,7 +20,7 @@ const getDomainData = (role: string) => {
             l5: ["Transformer Models", "RAG Agentic Systems", "MLOps Pipelines", "Generative AI"]
         };
     }
-    if (r.includes('data')) {
+    if (r.includes('data') || has('da')) {
         return {
             l2: ["Excel & Spreadsheets", "Data Literacy", "SQL Basics", "Statistics 101"],
             l3: ["Advanced SQL", "Python for Data", "Data Cleaning", "Tableau/PowerBI"],
@@ -37,7 +38,7 @@ const getDomainData = (role: string) => {
             l5: ["Malware Analysis", "Cloud Security", "Zero Trust Arch", "CISSP Domains"]
         };
     }
-    if (r.includes('network') || r.includes('sysadmin') || r.includes('system')) {
+    if (r.includes('network') || r.includes('sysadmin') || r.includes('system') || has('it')) {
         return {
             l2: ["Hardware Basics", "IP Addressing", "Windows Server", "Cabling Standards"],
             l3: ["Routing & Switching", "Active Directory", "Linux Admin", "Network Monitoring"],
@@ -47,7 +48,7 @@ const getDomainData = (role: string) => {
     }
 
     // 3. Cloud & DevOps
-    if (r.includes('cloud') || r.includes('aws') || r.includes('azure') || r.includes('devops')) {
+    if (r.includes('cloud') || has('aws') || r.includes('azure') || r.includes('devops')) {
         return {
             l2: ["Cloud Concepts", "Linux Basics", "Git Version Control", "Shell Scripting"],
             l3: ["AWS/Azure Core Services", "Docker Basics", "CI/CD Intro", "Server Management"],
@@ -57,7 +58,7 @@ const getDomainData = (role: string) => {
     }
 
     // 4. Emerging Tech (Blockchain, Quantum, IoT, VR)
-    if (r.includes('block') || r.includes('chain') || r.includes('crypto') || r.includes('web3')) {
+    if (r.includes('block') || r.includes('chain') || r.includes('crypto') || has('web3')) {
         return {
             l2: ["Blockchain Theory", "Cryptography", "Decentralization", "Wallets Setup"],
             l3: ["Smart Contracts", "Solidity/Rust", "Web3.js", "Ethereum VM"],
@@ -73,7 +74,7 @@ const getDomainData = (role: string) => {
             l5: ["Quantum Hardware", "Post-Quantum Crypto", "Research Methods", "QML"]
         };
     }
-    if (r.includes('iot') || r.includes('embedded') || r.includes('robot')) {
+    if (has('iot') || r.includes('embedded') || r.includes('robot')) {
         return {
             l2: ["Electronics Basics", "C Programming", "Arduino/RPi", "Sensors & Actuators"],
             l3: ["Microcontrollers", "RTOS Basics", "Circuit Design", "IoT Protocols (MQTT)"],
@@ -81,7 +82,7 @@ const getDomainData = (role: string) => {
             l5: ["Robotics Operating Sys", "Industrial IoT", "Firmware Security", "Autonomous Nav"]
         };
     }
-    if (r.includes('ar') || r.includes('vr') || r.includes('xr') || r.includes('game')) {
+    if (has('ar') || has('vr') || has('xr') || r.includes('game') || r.includes('unity') || r.includes('unreal')) {
         return {
             l2: ["3D Math Basics", "C# / C++", "Unity/Unreal Install", "Game Loop"],
             l3: ["Asset Integration", "Physics Engines", "Lighting & Shaders", "UI Systems"],
@@ -91,7 +92,7 @@ const getDomainData = (role: string) => {
     }
 
     // 5. App Dev & Web
-    if (r.includes('mobile') || r.includes('app') || r.includes('flutter') || r.includes('ios') || r.includes('android')) {
+    if (r.includes('mobile') || r.includes('app') || r.includes('flutter') || has('ios') || r.includes('android')) {
         return {
             l2: ["Programming (Dart/Swift)", "Mobile UX Basics", "IDE Setup", "Layouts"],
             l3: ["State Management", "API Consumption", "Navigation Patterns", "Debugging"],
@@ -117,11 +118,14 @@ export async function buildPath(profile: any, targetRole: string) {
             new SystemMessage(`You are an NSQF Path Builder Expert. 
             Create a highly detailed, technical career roadmap (L2 to L6) for the target role: "${targetRole}".
             
+            Analyze the User Profile (Qualification/Degree).
+            - If user is a beginner (Class 10/12), start at L2 (In-Progress).
+            - If user has a relevant Degree (B.Tech/BCA/B.Sc), mark L2 and L3 as 'completed' and start 'in-progress' at L4.
+            
             We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
             
             Output JSON array of nodes:
-            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "in-progress", "topics": [...] }]
-            IMPORTANT: The first node MUST have status 'in-progress'. All subsequent nodes MUST have status 'locked'.`),
+            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "completed" | "in-progress" | "locked", "topics": [...] }]`),
             new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
         ]);
 

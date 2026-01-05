@@ -32,8 +32,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     };
 
     // --- CONDITIONAL RENDERING ---
-    // Hide Sidebar on Auth pages and Landing page
-    if (pathname.startsWith("/auth") || pathname === "/") {
+    // --- CONDITIONAL RENDERING ---
+    // Hide Sidebar on Auth pages, Landing page, and Onboarding
+    if (pathname.startsWith("/auth") || pathname === "/" || pathname === "/onboarding") {
         return <div className="min-h-screen bg-background text-foreground">{children}</div>;
     }
 

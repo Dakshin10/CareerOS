@@ -40,12 +40,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (currentUser) {
                 setUser(currentUser);
                 await syncProfile(currentUser);
+
+                // Check for Onboarding Status
+                // We add a small delay or check path to prevent redirect loops if already on onboarding
+                const isCompleted = localStorage.getItem("profileCompleted");
+                if (window.location.pathname !== "/onboarding" && !isCompleted) {
+                    router.push("/onboarding");
+                }
             } else {
                 setUser(null);
                 setProfile(null);
                 // Clear local storage on forceful logout detection
                 localStorage.removeItem("userName");
                 localStorage.removeItem("careerProfile");
+                localStorage.removeItem("userProfile");
+                localStorage.removeItem("profileCompleted");
             }
             setIsLoading(false);
         });
