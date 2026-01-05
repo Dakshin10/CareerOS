@@ -178,7 +178,6 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                         <Link href="/settings">
                             <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
                                 <Settings className="w-4 h-4" />
-                                <Settings className="w-4 h-4" />
                                 <span className="truncate">{t.settings}</span>
                             </Button>
                         </Link>

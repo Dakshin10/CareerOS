@@ -130,8 +130,7 @@ export default function LearningPage() {
         const topics = module.topics || [`Intro to ${module.title}`, `Core Concepts`, `Advanced ${module.title}`];
         const role = localStorage.getItem("profile_role") || "General";
 
-        // Check if we have cached lessons for this module to avoid refetching
-        // Use title/role in key to avoid collisions (e.g. Node ID "2" exists for both Data & Web)
+        // Check if cached
         const cacheKey = `lessons_v5_${role}_${module.id}`;
         const cached = localStorage.getItem(cacheKey);
 
@@ -141,26 +140,45 @@ export default function LearningPage() {
             return;
         }
 
-        // Fetch concurrently
-        const fetchedLessons = await Promise.all(topics.map(async (topic: string) => {
-            try {
-                const res = await fetch('/api/agents/learning-curator', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ topic, role })
-                });
-                if (!res.ok) throw new Error("API Failed");
-                const data = await res.json();
-                return { topic, ...data };
-            } catch (e) {
-                // Network error fallback
-                return { topic, videoId: "VjBuxM_h87w", title: `Learn ${topic} (Verified Content)`, channel: "CareerOS Library", duration: "10:00" };
-            }
+        // 1. Initialize with Loading Placeholders (Progressive UI)
+        const placeholders = topics.map((t: string) => ({
+            topic: t,
+            isLoading: true, // Flag for UI to show spinner per item
+            title: "Searching...",
+            channel: "...",
+            duration: "--:--"
         }));
+        setLessons(placeholders);
+        setLoading(false); // Main loader off, individual loaders on
 
-        setLessons(fetchedLessons);
-        localStorage.setItem(cacheKey, JSON.stringify(fetchedLessons));
-        setLoading(false);
+        // 2. Fetch In Parallel & Update Progressively
+        const updatedLessons = [...placeholders];
+
+        // Create an array of promises but don't await all at once for the UI
+        topics.forEach((topic: string, index: number) => {
+            fetch('/api/agents/learning-curator', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, role })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    // Update specific index
+                    updatedLessons[index] = { topic, ...data, isLoading: false };
+                    setLessons([...updatedLessons]); // Trigger re-render
+
+                    // Cache partial progress (optional, but good for interruptions)
+                    localStorage.setItem(cacheKey, JSON.stringify(updatedLessons));
+                })
+                .catch(() => {
+                    updatedLessons[index] = {
+                        topic,
+                        videoId: "VjBuxM_h87w", title: `Learn ${topic} (Verified Content)`, channel: "CareerOS Library", duration: "10:00",
+                        isLoading: false
+                    };
+                    setLessons([...updatedLessons]);
+                });
+        });
     };
 
     const markLessonComplete = (index: number) => {
@@ -332,8 +350,9 @@ export default function LearningPage() {
                                             onClick={() => setActiveLessonIndex(i)}
                                         >
                                             {isCompleted ? <CheckCircle className="h-4 w-4 text-emerald-500 shrink-0" /> :
-                                                isActive ? <PlayCircle className="h-4 w-4 text-primary animate-pulse shrink-0" /> :
-                                                    <div className="h-4 w-4 rounded-full border-2 border-muted-foreground/30 shrink-0" />}
+                                                (lesson.isLoading) ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" /> :
+                                                    isActive ? <PlayCircle className="h-4 w-4 text-primary animate-pulse shrink-0" /> :
+                                                        <div className="h-4 w-4 rounded-full border-2 border-muted-foreground/30 shrink-0" />}
 
                                             <div className="text-left overflow-hidden w-full">
                                                 <span className={`block truncate text-sm ${isActive ? 'font-semibold text-primary' : 'text-foreground/80'}`}>
