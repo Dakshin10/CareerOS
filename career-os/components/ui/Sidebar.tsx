@@ -104,7 +104,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
             {/* HEADER */}
             <div className={`h-16 flex items-center ${isExpanded ? 'justify-between px-4' : 'justify-center'} border-b border-border/50 shrink-0`}>
                 {isExpanded ? (
-                    <div className="flex items-center gap-2 overflow-hidden transition-all">
+                    <div id="tour-sidebar-logo" className="flex items-center gap-2 overflow-hidden transition-all">
                         <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shrink-0">
                             C
                         </div>
@@ -114,7 +114,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                         </div>
                     </div>
                 ) : (
-                    <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shrink-0">
+                    <div id="tour-sidebar-logo" className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shrink-0">
                         C
                     </div>
                 )}
@@ -139,6 +139,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                                 {isExpanded ? (
                                     <Link href={item.href}>
                                         <Button
+                                            id={`tour-nav-${item.href.substring(1).replace(/\//g, '-')}`}
                                             variant={isActive ? "secondary" : "ghost"}
                                             className={`w-full justify-start gap-3 mb-1 ${isActive ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-semibold shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                                         >
@@ -151,6 +152,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                                         <TooltipTrigger asChild>
                                             <Link href={item.href} className="flex justify-center">
                                                 <Button
+                                                    id={`tour-nav-${item.href.substring(1).replace(/\//g, '-')}-collapsed`}
                                                     variant={isActive ? "secondary" : "ghost"}
                                                     size="icon"
                                                     className={`h-10 w-10 mb-1 ${isActive ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' : 'text-muted-foreground'}`}
@@ -176,7 +178,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                     {/* Settings */}
                     {isExpanded ? (
                         <Link href="/settings">
-                            <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
+                            <Button id="tour-nav-settings" variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
                                 <Settings className="w-4 h-4" />
                                 <span className="truncate">{t.settings}</span>
                             </Button>
