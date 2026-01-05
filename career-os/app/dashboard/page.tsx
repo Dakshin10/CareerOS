@@ -13,6 +13,7 @@ export default function DashboardPage() {
     const [name, setName] = useState("Learner"); // Default if no profile
     const [role, setRole] = useState("Learner");
     const [level, setLevel] = useState("-");
+    const [isGenerating, setIsGenerating] = useState(false);
 
     // Stats State
     const [verifiedSkills, setVerifiedSkills] = useState(0);
@@ -25,6 +26,72 @@ export default function DashboardPage() {
 
     useEffect(() => {
         setMounted(true);
+
+        // --- BACKGROUND GENERATION LOGIC ---
+        const role = localStorage.getItem("careerTargetRole") || localStorage.getItem("profile_role");
+        const profileStr = localStorage.getItem("userProfile");
+        const hasRoadmap = localStorage.getItem("careerRoadmap");
+        const isRoadmapValid = hasRoadmap && hasRoadmap !== "[]" && hasRoadmap.length > 5;
+
+        if (role && profileStr && !isRoadmapValid) {
+            console.log("Background: Generating Roadmap for", role);
+            setIsGenerating(true);
+            localStorage.setItem("roadmap_generating", "true"); // Global flag
+
+            // 1. Generate Roadmap
+            fetch('/api/agents/path-builder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    profile: JSON.parse(profileStr),
+                    targetRole: role
+                })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (Array.isArray(data)) {
+                        console.log("Background: Roadmap Generated", data.length, "nodes");
+                        localStorage.setItem("careerRoadmap", JSON.stringify(data));
+
+                        // Update Local State Immediately
+                        // Calculate Level
+                        const completedNodes = data.filter((n: any) => n.status === 'completed');
+                        const lastCompleted = completedNodes[completedNodes.length - 1];
+                        if (lastCompleted) setLevel(lastCompleted.level || "NSQF Level 2");
+                        else if (data.length > 0) setLevel(data[0].level || "NSQF Level 2");
+
+                        // Calculate Skills
+                        let totalTopics = 0;
+                        data.forEach((node: any) => {
+                            if (node.topics) totalTopics += node.topics.length;
+                            else totalTopics += 4;
+                        });
+                        setTotalSkills(totalTopics > 0 ? totalTopics : 20);
+
+                        setIsGenerating(false);
+                        localStorage.removeItem("roadmap_generating");
+
+                        // 2. Pre-fetch Content for First Module (Silent)
+                        // If start node is 'in-progress' (might be L2 or L4 now), fetch that
+                        const startNode = data.find((n: any) => n.status === 'in-progress') || data[0];
+                        if (startNode && startNode.topics) {
+                            const firstTopic = startNode.topics[0];
+                            console.log("Background: Pre-fetching video for", firstTopic);
+                            fetch('/api/agents/learning-curator', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ topic: firstTopic, role: role })
+                            }).catch(e => console.warn("Background fetch failed", e));
+                        }
+                    }
+                })
+                .catch(err => {
+                    console.error("Background Generation Failed", err);
+                    setIsGenerating(false);
+                    localStorage.removeItem("roadmap_generating");
+                });
+        }
+        // -----------------------------------
 
         // Hydrate Activity Data for Chart
         const logs = JSON.parse(localStorage.getItem("learningActivity") || "[]");
@@ -58,6 +125,10 @@ export default function DashboardPage() {
                 const p = JSON.parse(storedProfile);
                 if (p.name) setName(p.name);
             } catch (e) { }
+        } else {
+            // Fallback to basic auth name if Onboarding wasn't completed yet
+            const basicName = localStorage.getItem("userName");
+            if (basicName) setName(basicName);
         }
 
         // 2. Hydrate Role & Progress
@@ -76,8 +147,7 @@ export default function DashboardPage() {
                 const c = JSON.parse(storedCompleted);
                 // Filter completions to only include current role
                 // Key format: `${role}_${moduleId}_${lessonIndex}`
-                const currentRole = storedRole || "";
-                const roleSpecific = c.filter((id: string) => id.startsWith(`${currentRole}_`));
+                const roleSpecific = c.filter((id: string) => id.startsWith(`${storedRole || ""}_`));
                 completedCount = roleSpecific.length;
 
                 setVerifiedSkills(completedCount);
@@ -161,8 +231,8 @@ export default function DashboardPage() {
                         <Trophy className="h-4 w-4 text-amber-500" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{level}</div>
-                        <p className="text-xs text-muted-foreground">Based on verified skills</p>
+                        {isGenerating ? <div className="h-8 w-24 bg-muted animate-pulse rounded" /> : <div className="text-2xl font-bold">{level}</div>}
+                        <p className="text-xs text-muted-foreground">{isGenerating ? "Analyzing Profile..." : "Based on verified skills"}</p>
                     </CardContent>
                 </Card>
 
@@ -211,42 +281,51 @@ export default function DashboardPage() {
                         <CardDescription>Master core competencies for {role}</CardDescription>
                     </CardHeader>
                     <CardContent className="flex-1 min-h-[250px] flex gap-6">
-                        {/* Dynamic "Why This Matters" or Activity */}
-                        <div className="h-[250px] w-full bg-muted/5 rounded-lg border p-4">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={activityData}>
-                                    <XAxis
-                                        dataKey="date"
-                                        stroke="#888888"
-                                        fontSize={12}
-                                        tickLine={false}
-                                        axisLine={false}
-                                    />
-                                    <Tooltip
-                                        cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                                        content={({ active, payload }) => {
-                                            if (active && payload && payload.length) {
-                                                const data = payload[0].payload;
-                                                return (
-                                                    <div className="bg-popover border rounded-lg p-3 shadow-xl text-xs ring-1 ring-white/10">
-                                                        <span className="font-bold block mb-1">{data.fullDate}</span>
-                                                        <div className="text-primary font-mono text-sm">
-                                                            {data.hours} hrs <span className="text-muted-foreground text-[10px]">({data.minutes}m)</span>
+                        {isGenerating ? (
+                            <div className="h-[250px] w-full bg-muted/5 rounded-lg border p-4 flex flex-col items-center justify-center space-y-4 animate-pulse">
+                                <Activity className="h-12 w-12 text-primary animate-spin" />
+                                <div className="text-center">
+                                    <h3 className="font-semibold text-lg">Designing your Career Path...</h3>
+                                    <p className="text-sm text-muted-foreground">AI is analyzing your profile and NSQF standards.</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="h-[250px] w-full bg-muted/5 rounded-lg border p-4">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={activityData}>
+                                        <XAxis
+                                            dataKey="date"
+                                            stroke="#888888"
+                                            fontSize={12}
+                                            tickLine={false}
+                                            axisLine={false}
+                                        />
+                                        <Tooltip
+                                            cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                                            content={({ active, payload }) => {
+                                                if (active && payload && payload.length) {
+                                                    const data = payload[0].payload;
+                                                    return (
+                                                        <div className="bg-popover border rounded-lg p-3 shadow-xl text-xs ring-1 ring-white/10">
+                                                            <span className="font-bold block mb-1">{data.fullDate}</span>
+                                                            <div className="text-primary font-mono text-sm">
+                                                                {data.hours} hrs <span className="text-muted-foreground text-[10px]">({data.minutes}m)</span>
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                );
-                                            }
-                                            return null;
-                                        }}
-                                    />
-                                    <Bar dataKey="minutes" radius={[4, 4, 0, 0]}>
-                                        {activityData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.minutes > 0 ? "hsl(var(--primary))" : "hsl(var(--muted))"} opacity={entry.minutes > 0 ? 1 : 0.3} />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            }}
+                                        />
+                                        <Bar dataKey="minutes" radius={[4, 4, 0, 0]}>
+                                            {activityData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={entry.minutes > 0 ? "hsl(var(--primary))" : "hsl(var(--muted))"} opacity={entry.minutes > 0 ? 1 : 0.3} />
+                                            ))}
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 
