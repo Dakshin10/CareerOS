@@ -80,7 +80,7 @@ async function scrapeYouTube(topic: string, role: string) {
         throw new Error("No video found");
 
     } catch (error) {
-        console.error("Scraping failed, using fallback map:", error);
+        console.warn("Scraping skipped/failed (using fallback):", error instanceof Error ? error.message : "Unknown error");
         return getFallbackVideo(topic);
     } finally {
         if (browser) await browser.close();

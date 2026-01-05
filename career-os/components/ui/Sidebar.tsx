@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { getTranslation } from "@/lib/i18n";
 
 // --- NAVIGATION CONFIG ---
 const ROLE_NAV_ITEMS = {
@@ -61,9 +62,41 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
     // Resolve effective mobile state
     const effectiveMobile = isMobile || isDrawer;
 
+    // Hide sidebar on Onboarding page
+    if (pathname === '/onboarding') return null;
+
+    // --- LOCALIZATION ---
+    // In a real app we'd use a context, but here we read from LS to maintain prototype speed
+    // We use a small forceUpdate hack or just rely on re-renders when route changes
+    // ideally, a context provider would wrap the app.
+    // For now, let's just read it.
+    let lang = "English";
+    if (typeof window !== 'undefined') {
+        lang = localStorage.getItem("profile_language") || "English";
+    }
+    const { sidebar: t } = getTranslation(lang);
+
     // Filter out Settings from main nav, we will add it manually at bottom
-    const navItems = (ROLE_NAV_ITEMS[userRole as keyof typeof ROLE_NAV_ITEMS] || ROLE_NAV_ITEMS.learner)
-        .filter(item => item.label !== "Settings");
+    // We need to map the static config to the translated labels dynamically
+    const baseItems = (ROLE_NAV_ITEMS[userRole as keyof typeof ROLE_NAV_ITEMS] || ROLE_NAV_ITEMS.learner);
+
+    const navItems = baseItems
+        .filter(item => item.label !== "Settings")
+        .map(item => {
+            // Map the static label to the translation key
+            // This is a bit fragile but works for this fixed list
+            let label = item.label;
+            if (item.label === "Dashboard" || item.label === "Overview") label = t.dashboard;
+            if (item.label === "Career Roadmap") label = t.roadmap;
+            if (item.label === "Learning Journey") label = t.learning;
+            if (item.label === "Skill Demos") label = t.portfolio;
+            if (item.label === "My Memory") label = t.memory;
+            if (item.label === "Opportunities") label = t.opportunities;
+            if (item.label === "Resume Builder") label = t.resume;
+            if (item.label === "ATS Checker") label = t.ats;
+            // Admin/Trainer items left as fallback for now or mapped similarly
+            return { ...item, label };
+        });
 
     return (
         <div className={`flex flex-col h-full bg-slate-950/50 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60 z-40 ${effectiveMobile ? 'w-full' : ''}`}>
@@ -145,7 +178,8 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                         <Link href="/settings">
                             <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground">
                                 <Settings className="w-4 h-4" />
-                                <span className="truncate">Settings</span>
+                                <Settings className="w-4 h-4" />
+                                <span className="truncate">{t.settings}</span>
                             </Button>
                         </Link>
                     ) : (
@@ -157,7 +191,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                                     </Button>
                                 </Link>
                             </TooltipTrigger>
-                            <TooltipContent side="right">Settings</TooltipContent>
+                            <TooltipContent side="right">{t.settings}</TooltipContent>
                         </Tooltip>
                     )}
 
@@ -165,7 +199,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                     {isExpanded ? (
                         <Button variant="ghost" className="w-full justify-start gap-3 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" onClick={() => signOut()}>
                             <LogOut className="w-4 h-4" />
-                            <span className="truncate">Sign Out</span>
+                            <span className="truncate">{t.signout}</span>
                         </Button>
                     ) : (
                         <Tooltip>
@@ -174,7 +208,7 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                                     <LogOut className="w-4 h-4" />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent side="right">Sign Out</TooltipContent>
+                            <TooltipContent side="right">{t.signout}</TooltipContent>
                         </Tooltip>
                     )}
                 </TooltipProvider>
