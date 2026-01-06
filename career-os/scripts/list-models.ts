@@ -1,46 +1,47 @@
 
-import dotenv from 'dotenv';
-import path from 'path';
-
-// Load env
-const envPath = path.resolve(process.cwd(), '.env.local');
-dotenv.config({ path: envPath });
-
-const key = process.env.GOOGLE_API_KEY;
-
-if (!key) {
-    console.error("❌ GOOGLE_API_KEY not found in .env.local");
-    process.exit(1);
-}
+const { GoogleGenerativeAI } = require("@google/generative-ai");
+require('dotenv').config({ path: '.env.local' });
 
 async function listModels() {
-    console.log("Fetching available models...");
-    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`;
+    const key = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || process.env.ATS_GOOGLE_KEY;
+
+    if (!key) {
+        console.error("No API Key found in env variables!");
+        return;
+    }
+
+    console.log("Using Key (masked):", key.substring(0, 8) + "...");
+
+    const genAI = new GoogleGenerativeAI(key);
 
     try {
-        const res = await fetch(url);
-        const data = await res.json();
+        // Did not see a direct 'listModels' in the node high-level SDK easily exposed on the instance, 
+        // usually it's on the model manager or via REST.
+        // Actually, for the JS SDK, getting a model is easy, listing might need a specific call.
+        // Let's try to just Instantiate a few common ones and see which doesn't throw on getModel or countTokens?
+        // 'listModels' is available in some versions. Let's try the REST API directly to be sure.
 
-        if (data.error) {
-            console.error("API Error:", data.error);
-            return;
-        }
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+        const data = await response.json();
 
+        let output = [];
         if (data.models) {
-            console.log("✅ Available Models:");
-            const modelNames = data.models
-                .filter((m: any) => m.supportedGenerationMethods.includes("generateContent"))
-                .map((m: any) => `- ${m.name} (${m.displayName})`)
-                .join("\n");
-
-            console.log(modelNames);
-            const fs = await import('fs');
-            fs.writeFileSync('models.txt', modelNames);
-        } else {
-            console.log("No models found in response:", data);
+            console.log("Found models:", data.models.length);
+            data.models.forEach(m => {
+                if (m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent")) {
+                    output.push(m.name);
+                }
+            });
         }
+
+        const fs = require('fs');
+        fs.writeFileSync('models.json', JSON.stringify(output, null, 2), 'utf8');
+        console.log("Wrote models to models.json");
+
     } catch (e) {
-        console.error("Fetch failed:", e);
+        console.error("Script Error:", e);
+        const fs = require('fs');
+        fs.writeFileSync('models.json', JSON.stringify({ error: e.message }, null, 2), 'utf8');
     }
 }
 

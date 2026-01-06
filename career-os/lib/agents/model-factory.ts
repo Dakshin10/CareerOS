@@ -25,8 +25,9 @@ export class ModelFactory {
 
         // Allow explicit override if needed, but defaults to checking validity
 
+        // 1. Valid OpenAI Key?
         if (isOpenAIValid) {
-            console.log("Using AI Provider: OpenAI");
+            console.log("ModelFactory: Using AI Provider: OpenAI");
             return new ChatOpenAI({
                 modelName: "gpt-4o-mini",
                 openAIApiKey: openAIKey,
@@ -35,26 +36,30 @@ export class ModelFactory {
             }) as BaseChatModel;
         }
 
-        // Handle Fallback / Misconfiguration: User put Google Key in OpenAI variable
-        if (openAIKey?.startsWith('AIza')) {
-            console.warn("⚠️ DETECTED GOOGLE GEMINI KEY IN OPENAI_API_KEY VARIABLE. Switching to Google Provider.");
-            return new ChatGoogleGenerativeAI({
-                model: "gemini-1.5-flash",
-                maxOutputTokens: 2048,
-                apiKey: openAIKey,
-                temperature: config.temperature ?? 0.7,
-                maxRetries: 0,
-            }) as BaseChatModel;
-        }
-
+        // 2. Valid Google Key? (Prioritize this over the fallback!)
         if (isGoogleValid) {
-            console.log("Using AI Provider: Google Gemini");
+            console.log("ModelFactory: Using Google Gemini. Model: gemini-flash-latest");
             return new ChatGoogleGenerativeAI({
-                model: "gemini-1.5-flash",
+                model: "gemini-flash-latest",
                 maxOutputTokens: 2048,
                 apiKey: googleKey,
                 temperature: config.temperature ?? 0.7,
-                maxRetries: 0,
+                maxRetries: 3,
+                modelKwargs: config.jsonMode ? { responseMimeType: "application/json" } : undefined
+            }) as BaseChatModel;
+        }
+
+        // 3. Fallback: User put Google Key in OpenAI variable (Common mistake)
+        // Only verify this if we didn't find a valid Google key above
+        if (openAIKey?.startsWith('AIza')) {
+            console.log("ModelFactory: Fallback to Gemini (Key Mismatch). URL: gemini-flash-latest");
+            return new ChatGoogleGenerativeAI({
+                model: "gemini-flash-latest",
+                maxOutputTokens: 2048,
+                apiKey: openAIKey,
+                temperature: config.temperature ?? 0.7,
+                maxRetries: 3,
+                modelKwargs: config.jsonMode ? { responseMimeType: "application/json" } : undefined
             }) as BaseChatModel;
         }
 

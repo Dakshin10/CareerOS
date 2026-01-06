@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parsePDF } from '@/lib/pdf-parser';
-import { ChatOpenAI } from '@langchain/openai';
+import { ModelFactory } from '@/lib/agents/model-factory';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
 
-const model = new ChatOpenAI({
-    modelName: "gpt-4o-mini",
+const model = ModelFactory.getModel({
     temperature: 0,
+    jsonMode: true,
+    overrideKeyName: 'ATS_GOOGLE_KEY'
 });
 
 export async function POST(req: NextRequest) {
@@ -48,8 +49,24 @@ export async function POST(req: NextRequest) {
         ]);
 
         let content = response.content.toString();
+        console.log("AI Raw Response:", content); // Debug logging
+
+        // Clean up markdown code blocks if present
         content = content.replace(/```json/g, '').replace(/```/g, '').trim();
-        const analysis = JSON.parse(content);
+
+        // Regex fallback: find the first '{' and the last '}'
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+            content = jsonMatch[0];
+        }
+
+        let analysis;
+        try {
+            analysis = JSON.parse(content);
+        } catch (e) {
+            console.error("JSON Parsing Failed. Content:", content);
+            throw new Error(`Invalid JSON format from AI: ${content.substring(0, 50)}...`);
+        }
 
         return NextResponse.json(analysis);
 
@@ -57,8 +74,12 @@ export async function POST(req: NextRequest) {
         console.error('ATS Checker Error:', error);
 
         // Fallback for demo/prototype if API key is missing or fails
-        if (!process.env.OPENAI_API_KEY || String(error).includes("401")) {
-            console.warn("Returning mock data due to missing/invalid OpenAI API Key");
+        // Fallback for demo/prototype if API key is missing or fails (AUTH ONLY)
+        const isAuthError = !process.env.OPENAI_API_KEY && !process.env.GOOGLE_API_KEY && !process.env.GEMINI_API_KEY;
+        const is401 = String(error).includes("401"); // Unauthorized
+
+        if (isAuthError || is401) {
+            console.warn("Returning mock data due to missing credentials");
             return NextResponse.json({
                 score: 75,
                 strengths: ["Clean layout", "Good use of action verbs", "Relevant education section"],
@@ -66,6 +87,9 @@ export async function POST(req: NextRequest) {
                 improvements: ["Add quantifiable results (e.g., 'increased sales by 20%')", "Standardize date formats"]
             });
         }
+
+        // For other errors (limit, 404, crash), return the real error so user sees it in logs/UI
+        return NextResponse.json({ error: `Analysis failed: ${error instanceof Error ? error.message : String(error)}` }, { status: 500 });
 
         return NextResponse.json({ error: 'Analysis failed' }, { status: 500 });
     }

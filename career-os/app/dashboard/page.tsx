@@ -8,6 +8,7 @@ import Link from "next/link";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, YAxis } from 'recharts';
 
 import { useState, useEffect } from "react";
+import { useTour } from "@/components/providers/TourProvider";
 
 export default function DashboardPage() {
     const [name, setName] = useState("Learner"); // Default if no profile
@@ -24,8 +25,13 @@ export default function DashboardPage() {
 
     const [jobs, setJobs] = useState<any[]>([]);
 
+    // Tour Hook
+    const { startTour } = useTour();
+
     useEffect(() => {
         setMounted(true);
+        // Delay tour start slightly
+        setTimeout(() => startTour('dashboard'), 1500);
 
         // --- BACKGROUND GENERATION LOGIC ---
         const role = localStorage.getItem("careerTargetRole") || localStorage.getItem("profile_role");
@@ -218,14 +224,22 @@ export default function DashboardPage() {
                         You are on track to become a <span className="font-semibold text-primary">{role}</span> ({level}).
                     </p>
                 </div>
-                <Button asChild className="gap-2 shadow-lg hover:shadow-primary/20 transition-all">
-                    <Link href="/learning">Continue Learning <ArrowRight className="h-4 w-4" /></Link>
-                </Button>
+                <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => {
+                        localStorage.removeItem('tour_dashboard_seen');
+                        startTour('dashboard');
+                    }}>
+                        Restart Tour
+                    </Button>
+                    <Button asChild className="gap-2 shadow-lg hover:shadow-primary/20 transition-all">
+                        <Link href="/learning">Continue Learning <ArrowRight className="h-4 w-4" /></Link>
+                    </Button>
+                </div>
             </div>
 
             {/* Stats Grid */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="hover:border-primary/50 transition-colors">
+                <Card id="tour-level-card" className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Current Level</CardTitle>
                         <Trophy className="h-4 w-4 text-amber-500" />
@@ -236,7 +250,7 @@ export default function DashboardPage() {
                     </CardContent>
                 </Card>
 
-                <Card className="hover:border-primary/50 transition-colors">
+                <Card id="tour-roadmap-card" className="hover:border-primary/50 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Skills Verified</CardTitle>
                         <Target className="h-4 w-4 text-emerald-500" />
@@ -275,7 +289,7 @@ export default function DashboardPage() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
 
                 {/* Main Action & Chart */}
-                <Card className="col-span-4 flex flex-col">
+                <Card id="tour-activity-chart" className="col-span-4 flex flex-col">
                     <CardHeader>
                         <CardTitle>Current Objective</CardTitle>
                         <CardDescription>Master core competencies for {role}</CardDescription>
