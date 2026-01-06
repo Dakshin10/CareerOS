@@ -102,75 +102,92 @@ export default function ATSCheckerPage() {
 
             {result && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <Card className="col-span-1 md:col-span-3 bg-gradient-to-r from-card to-muted/50">
-                        <CardHeader>
-                            <CardTitle className="flex justify-between items-center">
-                                <span>Overall Score</span>
-                                <Badge className={result.score >= 80 ? "bg-green-500 text-lg px-4 py-1" : "bg-yellow-500 text-lg px-4 py-1"}>
-                                    {result.score}/100
-                                </Badge>
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Progress value={result.score} className="h-4" />
-                            {result.score < 80 && (
-                                <p className="text-sm text-muted-foreground mt-2">
-                                    Your resume needs some improvements to pass most ATS filters.
-                                </p>
-                            )}
-                        </CardContent>
-                    </Card>
+                    {result.error && (
+                        <Card className="col-span-1 md:col-span-3 border-red-500 bg-red-50">
+                            <CardHeader>
+                                <CardTitle className="text-red-600 flex items-center gap-2">
+                                    <AlertCircle className="h-5 w-5" /> Analysis Failed
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-sm text-red-600">{result.error}</p>
+                            </CardContent>
+                        </Card>
+                    )}
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <CheckCircle className="h-5 w-5 text-green-500" /> Strengths
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="space-y-2 text-sm">
-                                {result.strengths.map((s: string, i: number) => (
-                                    <li key={i} className="flex gap-2">
-                                        <span className="text-green-500">✓</span> {s}
-                                    </li>
-                                ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
+                    {!result.error && (
+                        <>
+                            <Card className="col-span-1 md:col-span-3 bg-gradient-to-r from-card to-muted/50">
+                                <CardHeader>
+                                    <CardTitle className="flex justify-between items-center">
+                                        <span>Overall Score</span>
+                                        <Badge className={result.score >= 80 ? "bg-green-500 text-lg px-4 py-1" : "bg-yellow-500 text-lg px-4 py-1"}>
+                                            {result.score}/100
+                                        </Badge>
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <Progress value={result.score} className="h-4" />
+                                    {result.score < 80 && (
+                                        <p className="text-sm text-muted-foreground mt-2">
+                                            Your resume needs some improvements to pass most ATS filters.
+                                        </p>
+                                    )}
+                                </CardContent>
+                            </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <XCircle className="h-5 w-5 text-red-500" /> Critical Issues
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="space-y-2 text-sm">
-                                {result.issues.map((s: string, i: number) => (
-                                    <li key={i} className="flex gap-2">
-                                        <span className="text-red-500">•</span> {s}
-                                    </li>
-                                ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-base flex items-center gap-2">
+                                        <CheckCircle className="h-5 w-5 text-green-500" /> Strengths
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <ul className="space-y-2 text-sm">
+                                        {(result.strengths || []).map((s: string, i: number) => (
+                                            <li key={i} className="flex gap-2">
+                                                <span className="text-green-500">✓</span> {s}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </CardContent>
+                            </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base flex items-center gap-2">
-                                <AlertCircle className="h-5 w-5 text-yellow-500" /> Improvements
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <ul className="space-y-2 text-sm">
-                                {result.improvements.map((s: string, i: number) => (
-                                    <li key={i} className="flex gap-2">
-                                        <span className="text-yellow-500">→</span> {s}
-                                    </li>
-                                ))}
-                            </ul>
-                        </CardContent>
-                    </Card>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-base flex items-center gap-2">
+                                        <XCircle className="h-5 w-5 text-red-500" /> Critical Issues
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <ul className="space-y-2 text-sm">
+                                        {(result.issues || []).map((s: string, i: number) => (
+                                            <li key={i} className="flex gap-2">
+                                                <span className="text-red-500">•</span> {s}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-base flex items-center gap-2">
+                                        <AlertCircle className="h-5 w-5 text-yellow-500" /> Improvements
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <ul className="space-y-2 text-sm">
+                                        {(result.improvements || []).map((s: string, i: number) => (
+                                            <li key={i} className="flex gap-2">
+                                                <span className="text-yellow-500">→</span> {s}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </CardContent>
+                            </Card>
+                        </>
+                    )}
                 </div>
             )}
         </div>

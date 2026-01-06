@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 import { ThemeProvider } from "@/components/theme-provider"
 import { SidebarLayout } from "@/components/ui/SidebarLayout";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { TourProvider } from "@/components/providers/TourProvider";
 
 export default function RootLayout({
   children,
@@ -38,9 +39,11 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <SidebarLayout>
-              {children}
-            </SidebarLayout>
+            <TourProvider>
+              <SidebarLayout>
+                {children}
+              </SidebarLayout>
+            </TourProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
