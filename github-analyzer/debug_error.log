@@ -1,0 +1,8 @@
+[2026-01-04T02:27:18.070Z] REQUEST RECEIVED
+[2026-01-04T02:27:18.071Z] Repo: Dakshin10/Stemly, MsgCount: 1
+[2026-01-04T02:27:18.075Z] AUTH FAILED: No session or token
+[2026-01-04T02:45:45.277Z] REQUEST RECEIVED
+[2026-01-04T02:45:45.279Z] Repo: Dakshin10/Stemly, MsgCount: 1
+[2026-01-04T02:45:45.288Z] AUTH SUCCESS. Proceeding with streamText.
+2026-01-04T02:45:45.375Z - TypeError: result.toDataStreamResponse is not a function
+[2026-01-04T03:15:15.107Z] AUTH SUCCESS. Proceeding with streamText.

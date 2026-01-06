@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
     LayoutDashboard, Map, BookOpen, Briefcase, Settings,
     LogOut, ChevronLeft, ChevronRight, PieChart, Users,
-    FileText, Award, Shield, MonitorPlay, History, Linkedin
+    FileText, Award, Shield, MonitorPlay, History, Linkedin, Github
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -24,7 +24,7 @@ const ROLE_NAV_ITEMS = {
         { href: "/opportunities", label: "Opportunities", icon: Briefcase },
         { href: "/resume/builder", label: "Resume Builder", icon: FileText },
         { href: "/resume/checker", label: "ATS Checker", icon: Shield },
-        // LinkedIn Removed
+        { href: "/github", label: "GitHub Profile", icon: Github },
         { href: "/settings", label: "Settings", icon: Settings },
     ],
     trainer: [
