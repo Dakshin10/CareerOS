@@ -43,10 +43,9 @@ async function generateTailoredResume(state: ATSState) {
     // COMBINED STEP: Optimize AND Score in one go to save time (latency reduction)
     try {
         const response = await model.invoke([
-            new SystemMessage(`You are an expert Resume Writer and ATS Scorer. 
+            new SystemMessage(`You are an expert Resume Writer. 
             1. Optimize the user's profile to target the extracted keywords.
-            2. Score the result (0-100) based on relevance.
-            3. Provide specific feedback.
+            2. Ensure specific feedback is provided on changes made.
             
             Return valid JSON only.`),
             new HumanMessage(`
@@ -62,7 +61,7 @@ async function generateTailoredResume(state: ATSState) {
                     "skills": ["skill1", ...],
                     "projects": [...]
                 },
-                "atsScore": <number>,
+                "atsScore": 0,
                 "feedback": ["point 1", "point 2"]
             }`)
         ]);
@@ -81,7 +80,7 @@ async function generateTailoredResume(state: ATSState) {
         // Fallback: Use the ORIGINAL profile so the user still gets a PDF
         return {
             optimizedResume: state.userProfile, // Crucial Fallback
-            atsScore: 75,
+            atsScore: 0,
             feedback: ["AI Optimization unavailable (Rate Limit). Using original profile."]
         };
     }

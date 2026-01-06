@@ -287,46 +287,7 @@ export default function ResumeBuilderPage() {
                         </CardContent>
                     </Card>
 
-                    {result && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>ATS Analysis</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="space-y-2">
-                                    <div className="flex justify-between text-sm">
-                                        <span className="font-medium">ATS Match Score</span>
-                                        <span className={result.atsScore >= 80 ? "text-green-500" : "text-yellow-500"}>{result.atsScore}%</span>
-                                    </div>
-                                    <Progress value={result.atsScore} className="h-2" />
-                                </div>
-
-                                <div>
-                                    <h4 className="text-sm font-medium mb-2">Missing Keywords Detected</h4>
-                                    <div className="flex flex-wrap gap-2">
-                                        {/* In a real app, diff keywords. For now, showing extracted. */}
-                                        {result.keywords?.slice(0, 5).map((k: string, i: number) => (
-                                            <Badge key={i} variant="secondary" className="bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20">
-                                                {k}
-                                            </Badge>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <h4 className="text-sm font-medium mb-2">Agent Feedback</h4>
-                                    <ul className="space-y-1 text-sm text-muted-foreground">
-                                        {result.feedback?.map((f: string, i: number) => (
-                                            <li key={i} className="flex items-start gap-2">
-                                                <AlertTriangle className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
-                                                {f}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
+                    {/* ATS Analysis Card Removed as per user request */}
                 </div>
 
                 {/* Right Column: Preview */}
