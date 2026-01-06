@@ -21,6 +21,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { SidebarLayout } from "@/components/ui/SidebarLayout";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { TourProvider } from "@/components/providers/TourProvider";
+import { LinkedInProvider } from "@/lib/auth/linkedin-context";
 
 export default function RootLayout({
   children,
@@ -40,9 +41,11 @@ export default function RootLayout({
         >
           <AuthProvider>
             <TourProvider>
-              <SidebarLayout>
-                {children}
-              </SidebarLayout>
+              <LinkedInProvider>
+                <SidebarLayout>
+                  {children}
+                </SidebarLayout>
+              </LinkedInProvider>
             </TourProvider>
           </AuthProvider>
         </ThemeProvider>
