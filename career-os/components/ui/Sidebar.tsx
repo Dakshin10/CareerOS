@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
     LayoutDashboard, Map, BookOpen, Briefcase, Settings,
     LogOut, ChevronLeft, ChevronRight, PieChart, Users,
-    FileText, Award, Shield, MonitorPlay, History
+    FileText, Award, Shield, MonitorPlay, History, Linkedin
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -13,7 +13,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { getTranslation } from "@/lib/i18n";
-
 // --- NAVIGATION CONFIG ---
 const ROLE_NAV_ITEMS = {
     learner: [
@@ -25,6 +24,7 @@ const ROLE_NAV_ITEMS = {
         { href: "/opportunities", label: "Opportunities", icon: Briefcase },
         { href: "/resume/builder", label: "Resume Builder", icon: FileText },
         { href: "/resume/checker", label: "ATS Checker", icon: Shield },
+        // LinkedIn Removed
         { href: "/settings", label: "Settings", icon: Settings },
     ],
     trainer: [
@@ -53,6 +53,8 @@ interface SidebarProps {
 export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, isDrawer = false }: SidebarProps) {
     const pathname = usePathname();
     const { profile, isLoading, signOut } = useAuth();
+    // const { isConnected, isConnecting, connect } = useLinkedIn();
+    const [showAgentModal, setShowAgentModal] = useState(false);
 
     // Default to learner if loading or no profile
     const userRole = profile?.role || "learner";
@@ -144,7 +146,9 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                                             className={`w-full justify-start gap-3 mb-1 ${isActive ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-semibold shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                                         >
                                             <Icon className={`w-4 h-4 ${isActive ? 'text-indigo-600 dark:text-indigo-400' : ''}`} />
-                                            <span className="truncate">{item.label}</span>
+                                            <span className="truncate">
+                                                {item.label}
+                                            </span>
                                         </Button>
                                     </Link>
                                 ) : (
@@ -252,6 +256,8 @@ export function Sidebar({ isExpanded = true, toggleSidebar, isMobile = false, is
                     </TooltipProvider>
                 )}
             </div>
+
+            {/* <LinkedInAgentModal isOpen={showAgentModal} onClose={() => setShowAgentModal(false)} /> */}
         </div>
     );
 }
