@@ -1,10 +1,11 @@
-import { ChatOpenAI } from '@langchain/openai';
+
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { ModelFactory } from './model-factory';
 
 // Lazy init to prevent top-level crashes
-const getModel = () => new ChatOpenAI({
-    modelName: "gpt-4o-mini",
+const getModel = () => ModelFactory.getModel({
     temperature: 0.1,
+    overrideKeyName: 'COACH_GOOGLE_KEY'
 });
 
 const getDomainData = (role: string) => {
@@ -112,7 +113,7 @@ const getDomainData = (role: string) => {
 
 export async function buildPath(profile: any, targetRole: string) {
     try {
-        if (!process.env.OPENAI_API_KEY) throw new Error("Missing OpenAI Key");
+        // Validation handled by ModelFactory
 
         const response = await getModel().invoke([
             new SystemMessage(`You are an NSQF Path Builder Expert. 

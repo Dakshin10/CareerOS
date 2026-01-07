@@ -47,22 +47,11 @@ export class ModelFactory {
                 maxOutputTokens: 2048,
                 apiKey: googleKey,
                 temperature: config.temperature ?? 0.7,
-                maxRetries: 3
+
             }) as BaseChatModel;
         }
 
-        // 2. Valid Google Key? (Prioritize this over the fallback!)
-        if (isGoogleValid) {
-            console.log(`ModelFactory: Using Google Gemini. Key: ${googleKey?.substring(0, 8)}...`);
-            console.log("ModelFactory: Model: gemini-2.0-flash-exp");
-            return new ChatGoogleGenerativeAI({
-                model: "gemini-2.0-flash-exp",
-                maxOutputTokens: 2048,
-                apiKey: googleKey,
-                temperature: config.temperature ?? 0.7,
-                maxRetries: 3
-            }) as BaseChatModel;
-        }
+
 
         // 3. Fallback: User put Google Key in OpenAI variable (Common mistake)
         // Only verify this if we didn't find a valid Google key above
@@ -73,7 +62,7 @@ export class ModelFactory {
                 maxOutputTokens: 2048,
                 apiKey: openAIKey,
                 temperature: config.temperature ?? 0.7,
-                maxRetries: 3
+
             }) as BaseChatModel;
         }
 
