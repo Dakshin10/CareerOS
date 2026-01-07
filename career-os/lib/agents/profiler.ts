@@ -1,9 +1,9 @@
-import { ChatOpenAI } from '@langchain/openai';
+import { ModelFactory } from './model-factory';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 
-const model = new ChatOpenAI({
-    modelName: "gpt-4o-mini",
+const model = ModelFactory.getModel({
     temperature: 0.2,
+    overrideKeyName: 'GOOGLE_API_KEY'
 });
 
 export async function profileLearner(githubData: any, quizAnswers: any) {
