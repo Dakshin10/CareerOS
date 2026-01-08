@@ -184,26 +184,55 @@ export default function LearningPage() {
     const markLessonComplete = (index: number) => {
         const role = localStorage.getItem("profile_role") || "General";
         const lessonId = `${role}_${currentModule.id}_${index}`;
-        if (!completedLessons.includes(lessonId)) {
-            const newCompleted = [...completedLessons, lessonId];
-            setCompletedLessons(newCompleted);
-            localStorage.setItem("completedLessons", JSON.stringify(newCompleted));
+        let updatedCompletedLessons = [...completedLessons];
 
-            // Log activity for Dashboard Graph
+        if (!completedLessons.includes(lessonId)) {
+            updatedCompletedLessons = [...completedLessons, lessonId];
+            setCompletedLessons(updatedCompletedLessons);
+            localStorage.setItem("completedLessons", JSON.stringify(updatedCompletedLessons));
+
+            // Log activity
             try {
                 const today = new Date().toISOString().split('T')[0];
                 const activityLog = JSON.parse(localStorage.getItem("learningActivity") || "[]");
-                // Default 45 mins per lesson or use lesson.duration if parsed
                 activityLog.push({
                     date: today,
                     duration: 45,
                     topic: activeLesson?.topic,
-                    role: role // Tag with current role to allow filtering
+                    role: role
                 });
                 localStorage.setItem("learningActivity", JSON.stringify(activityLog));
             } catch (e) {
                 console.error("Failed to log activity", e);
             }
+        }
+
+        // FIX 2: Check for Level Completion immediately
+        const allLessonsCompleted = lessons.every((_, idx) =>
+            updatedCompletedLessons.includes(`${role}_${currentModule.id}_${idx}`)
+        );
+
+        if (allLessonsCompleted) {
+            try {
+                const storedRoadmap = localStorage.getItem("careerRoadmap");
+                if (storedRoadmap) {
+                    const roadmap = JSON.parse(storedRoadmap);
+                    const currentIndex = roadmap.findIndex((n: any) => n.id === currentModule.id);
+
+                    if (currentIndex !== -1 && roadmap[currentIndex].status !== 'completed') {
+                        // Mark Current Completed
+                        roadmap[currentIndex].status = 'completed';
+
+                        // Unlock Next
+                        if (currentIndex < roadmap.length - 1) {
+                            roadmap[currentIndex + 1].status = 'in-progress';
+                        }
+
+                        localStorage.setItem("careerRoadmap", JSON.stringify(roadmap));
+                        window.dispatchEvent(new Event("storage"));
+                    }
+                }
+            } catch (e) { console.error("Failed to update roadmap", e); }
         }
 
         // Auto advance
@@ -335,7 +364,8 @@ export default function LearningPage() {
                     <div className="w-full md:w-80 border-r bg-muted/10 flex flex-col">
                         <div className="p-4 border-b bg-background/50 backdrop-blur">
                             <h2 className="font-semibold text-lg leading-tight">{currentModule.title}</h2>
-                            <p className="text-xs text-muted-foreground mt-1">{currentModule.level} • {activeLessonIndex + 1}/{lessons.length} Completed</p>
+                            {/* FIX 1: Show actual count of completed lessons, not just index */}
+                            <p className="text-xs text-muted-foreground mt-1">{currentModule.level} • {lessons.filter((_, i) => isLessonCompleted(i)).length}/{lessons.length} Completed</p>
                         </div>
                         <ScrollArea className="flex-1">
                             <div className="p-2 space-y-1">
