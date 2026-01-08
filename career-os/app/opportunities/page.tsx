@@ -23,16 +23,20 @@ export default function OpportunitiesPage() {
 
         try {
             const nodes = JSON.parse(roadmapStr);
-            const level3Completed = nodes.some((n: any) => {
+            const isUnlocked = nodes.some((n: any) => {
                 const d = n.data || n;
-                // Robust check for "Level 3" anywhere in level string or title
                 const lvl = (d.level || "").toLowerCase();
-                const title = (d.title || "").toLowerCase();
 
-                const isLevel3 = lvl.includes("level 3") || title.includes("level 3");
-                return isLevel3 && d.status === 'completed';
+                // CRITICAL FIX: Unlock if Level 2 is COMPLETED (Meaning they reached Level 3)
+                if (lvl.includes("level 2") && d.status === 'completed') return true;
+
+                // Also unlock if Level 3 (or higher) is active/completed
+                if ((lvl.includes("level 3") || lvl.includes("level 4") || lvl.includes("level 5")) &&
+                    (d.status === 'in-progress' || d.status === 'completed')) return true;
+
+                return false;
             });
-            setIsLocked(!level3Completed);
+            setIsLocked(!isUnlocked);
         } catch (e) {
             console.error("Lock Check Error", e);
             setIsLocked(true);

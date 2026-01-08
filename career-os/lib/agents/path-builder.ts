@@ -153,23 +153,18 @@ export async function buildPath(profile: any, targetRole: string) {
             // Check for Rate Limit (429) or Overloaded (503)
             const isRateLimit = error.message?.includes("429") || error.message?.includes("Quota") || error.status === 429;
 
-            if (isRateLimit && attempt < MAX_RETRIES - 1) {
-                // SMARTER BACKOFF: Parse 'retryDelay' from error if available (e.g. "retryDelay":"9s")
-                let waitTime = 5000 * Math.pow(2, attempt); // Default: 5s, 10s, 20s
+            if (isRateLimit) {
+                console.warn(`Path Builder: Rate Limit Hit (Attempt ${attempt + 1}). Skipping retries to prevent timeout.`);
+                console.warn("Switching to High-Quality Fallback Templates.");
+                break; // Break loop -> Fallback
+            }
 
-                const retryMatch = error.message?.match(/retryDelay"?\s*:\s*"?(\d+)s/);
-                if (retryMatch && retryMatch[1]) {
-                    waitTime = (parseInt(retryMatch[1]) + 1) * 1000; // Wait requested time + 1s buffer
-                    console.log(`Path Builder: Usage Limit. Server requested wait: ${retryMatch[1]}s`);
-                }
-
-                console.log(`Path Builder: Waiting ${waitTime}ms before retry...`);
-                await new Promise(resolve => setTimeout(resolve, waitTime));
+            // For other errors (transient network), maybe retry once
+            if (attempt < MAX_RETRIES - 1) {
+                await new Promise(resolve => setTimeout(resolve, 1000));
                 attempt++;
                 continue;
             }
-
-            // If not rate limit, or max retries reached, break to fallback
             break;
         }
     }
