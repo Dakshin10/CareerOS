@@ -150,11 +150,8 @@ export default function RoadmapPage() {
     }, []);
 
     const startGeneration = () => {
-        if (!targetRole.trim()) {
-            setShowDialog(true);
-            return;
-        }
-        handleRecalibrate();
+        // Always ask for role confirmation to ensure user intent
+        setShowDialog(true);
     };
 
     const handleRecalibrate = async () => {

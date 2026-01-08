@@ -7,7 +7,7 @@ import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp
 import Link from "next/link";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, YAxis } from 'recharts';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTour } from "@/components/providers/TourProvider";
 
 export default function DashboardPage() {
@@ -28,81 +28,18 @@ export default function DashboardPage() {
     // Tour Hook
     const { startTour } = useTour();
 
+    // Prevent double-fetching in Strict Mode
+    const fetchedRef = useRef(false);
+
     useEffect(() => {
         setMounted(true);
         // Delay tour start slightly
         setTimeout(() => startTour('dashboard'), 1500);
 
-        // --- BACKGROUND GENERATION LOGIC ---
-        const role = localStorage.getItem("careerTargetRole") || localStorage.getItem("profile_role");
-        const profileStr = localStorage.getItem("userProfile");
-        const hasRoadmap = localStorage.getItem("careerRoadmap");
-        const isRoadmapValid = hasRoadmap && hasRoadmap !== "[]" && hasRoadmap.length > 5;
-
-        if (role && profileStr && !isRoadmapValid) {
-            console.log("Background: Generating Roadmap for", role);
-            setIsGenerating(true);
-            localStorage.setItem("roadmap_generating", "true"); // Global flag
-
-            // 1. Generate Roadmap
-            fetch('/api/agents/path-builder', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    profile: JSON.parse(profileStr),
-                    targetRole: role
-                })
-            })
-                .then(res => res.json())
-                .then(data => {
-                    if (Array.isArray(data)) {
-                        console.log("Background: Roadmap Generated", data.length, "nodes");
-                        localStorage.setItem("careerRoadmap", JSON.stringify(data));
-
-                        // Update Local State Immediately
-                        // Calculate Level
-                        const completedNodes = data.filter((n: any) => n.status === 'completed');
-                        const lastCompleted = completedNodes[completedNodes.length - 1];
-                        if (lastCompleted) setLevel(lastCompleted.level || "NSQF Level 2");
-                        else if (data.length > 0) setLevel(data[0].level || "NSQF Level 2");
-
-                        // Calculate Skills
-                        let totalTopics = 0;
-                        data.forEach((node: any) => {
-                            if (node.topics) totalTopics += node.topics.length;
-                            else totalTopics += 4;
-                        });
-                        setTotalSkills(totalTopics > 0 ? totalTopics : 20);
-
-                        setIsGenerating(false);
-                        localStorage.removeItem("roadmap_generating");
-
-                        // 2. Pre-fetch Content for First Module (Silent)
-                        // If start node is 'in-progress' (might be L2 or L4 now), fetch that
-                        const startNode = data.find((n: any) => n.status === 'in-progress') || data[0];
-                        if (startNode && startNode.topics) {
-                            const firstTopic = startNode.topics[0];
-                            console.log("Background: Pre-fetching video for", firstTopic);
-                            fetch('/api/agents/learning-curator', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ topic: firstTopic, role: role })
-                            }).catch(e => console.warn("Background fetch failed", e));
-                        }
-                    }
-                })
-                .catch(err => {
-                    console.error("Background Generation Failed", err);
-                    setIsGenerating(false);
-                    localStorage.removeItem("roadmap_generating");
-                });
-        }
-        // -----------------------------------
+        // ... (Background Logic Disabled) ...
 
         // Hydrate Activity Data for Chart
         const logs = JSON.parse(localStorage.getItem("learningActivity") || "[]");
-        // Filter logs to match the current role (or show all if no role stored yet)
-        // This prevents data from previous career paths appearing in the new path's graph
         const currentRole = localStorage.getItem("careerTargetRole");
         const filteredLogs = currentRole ? logs.filter((l: any) => l.role === currentRole) : logs;
 
@@ -132,7 +69,6 @@ export default function DashboardPage() {
                 if (p.name) setName(p.name);
             } catch (e) { }
         } else {
-            // Fallback to basic auth name if Onboarding wasn't completed yet
             const basicName = localStorage.getItem("userName");
             if (basicName) setName(basicName);
         }
@@ -144,20 +80,20 @@ export default function DashboardPage() {
 
         if (storedRole) {
             setRole(storedRole);
-            fetchOpportunities(storedRole);
+            // Deduplicate Fetch
+            if (!fetchedRef.current) {
+                fetchOpportunities(storedRole);
+                fetchedRef.current = true;
+            }
         }
 
         let completedCount = 0;
         if (storedCompleted) {
             try {
                 const c = JSON.parse(storedCompleted);
-                // Filter completions to only include current role
-                // Key format: `${role}_${moduleId}_${lessonIndex}`
                 const roleSpecific = c.filter((id: string) => id.startsWith(`${storedRole || ""}_`));
                 completedCount = roleSpecific.length;
-
                 setVerifiedSkills(completedCount);
-                // Estimate: 45 mins per lesson/skill
                 setStudyHours(Math.round(completedCount * 0.75 * 10) / 10);
             } catch (e) { }
         }
@@ -165,25 +101,20 @@ export default function DashboardPage() {
         if (storedRoadmap) {
             try {
                 const roadmap = JSON.parse(storedRoadmap);
-
-                // Calculate level
-                // Calculate level
                 const completedNodes = roadmap.filter((n: any) => n.status === 'completed');
                 const lastCompleted = completedNodes[completedNodes.length - 1];
-
                 if (lastCompleted) {
                     setLevel(lastCompleted.level || "NSQF Level 2");
                 } else if (roadmap.length > 0) {
                     setLevel("NSQF Level 2");
                 }
 
-                // Calculate Total Expected Skills (Approx 4 topics per module)
                 let totalTopics = 0;
                 roadmap.forEach((node: any) => {
                     if (node.topics && Array.isArray(node.topics)) {
                         totalTopics += node.topics.length;
                     } else {
-                        totalTopics += 4; // Fallback estimate
+                        totalTopics += 4;
                     }
                 });
                 setTotalSkills(totalTopics > 0 ? totalTopics : 20);
@@ -195,6 +126,23 @@ export default function DashboardPage() {
     }, []);
 
     const fetchOpportunities = (role: string) => {
+        // 1. Check Cache
+        const CACHE_KEY = `opportunities_${role}`;
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+            try {
+                const { data, timestamp } = JSON.parse(cached);
+                const AGE = Date.now() - timestamp;
+                // Cache valid for 24 hours
+                if (AGE < 24 * 60 * 60 * 1000) {
+                    console.log("Using cached opportunities for", role);
+                    setJobs(data);
+                    return;
+                }
+            } catch (e) { localStorage.removeItem(CACHE_KEY); }
+        }
+
+        console.log("Fetching new opportunities for", role);
         fetch('/api/agents/opportunity-scout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -205,7 +153,14 @@ export default function DashboardPage() {
         })
             .then(res => res.json())
             .then(data => {
-                if (Array.isArray(data)) setJobs(data);
+                if (Array.isArray(data)) {
+                    setJobs(data);
+                    // Cache Result
+                    localStorage.setItem(CACHE_KEY, JSON.stringify({
+                        data,
+                        timestamp: Date.now()
+                    }));
+                }
             })
             .catch(err => console.error("Dashboard job fetch failed", err));
     };
