@@ -42,7 +42,22 @@ export default function SkillDemosPage() {
 
     useEffect(() => {
         // Hydrate & Check Roadmap
-        const storedRole = localStorage.getItem("careerTargetRole");
+        let storedRole = localStorage.getItem("careerTargetRole");
+        // Fallback 1: Check Profile Role
+        if (!storedRole) storedRole = localStorage.getItem("profile_role");
+
+        const roadmapStr = localStorage.getItem("careerRoadmap");
+
+        // Fallback 2: Infer from Roadmap if exists
+        if (!storedRole && roadmapStr) {
+            try {
+                const nodes = JSON.parse(roadmapStr);
+                if (nodes.length > 0 && nodes[0].title) {
+                    storedRole = nodes[0].title.replace(" Foundations", "").trim();
+                }
+            } catch (e) { console.error("Error parsing roadmap for role inference", e); }
+        }
+
         if (storedRole) {
             setRole(storedRole);
             const cachedProjects = localStorage.getItem(`skillDemos_${storedRole}`);
@@ -61,31 +76,25 @@ export default function SkillDemosPage() {
                 // Check for Stale/Legacy Projects
                 const hasLegacy = pList.some(p => p.title.includes("Fundamentals Project") && p.description.includes("basic proof-of-concept"));
                 if (hasLegacy) {
-                    console.log("Detected legacy projects, regenerating...");
-                    // We only regenerate if we can identify the level. Default to 3 for safety or current active level?
-                    // Safer to just clear cache so the individual level tabs will trigger generation when clicked/loaded?
-                    // Or call generateForLevel(3) immediately.
                     generateForLevel(3, storedRole);
                 }
             }
 
-            // Check Roadmap for Unlocking
-            const roadmapStr = localStorage.getItem("careerRoadmap");
+            // Check Roadmap for Unlocking (MOVED INSIDE IF to use roadmapStr)
             if (roadmapStr) {
                 const nodes = JSON.parse(roadmapStr);
                 const newStatus: any = {};
 
                 [3, 4, 5].forEach(lvl => {
                     // Find corresponding node for this level
-                    // Logic: Robust match for "Level X" (case insensitive)
                     const node = nodes.find((n: any) => {
-                        const data = n.data || n; // Handle flat objects (cached) or ReactNodes
+                        const data = n.data || n;
                         if (!data) return false;
 
                         const levelStr = (data.level || "").toLowerCase();
                         const titleStr = (data.title || "").toLowerCase();
                         const target = `level ${lvl}`;
-                        const targetShort = `l${lvl}`; // sometimes "l3"
+                        const targetShort = `l${lvl}`;
 
                         return levelStr.includes(target) ||
                             titleStr.includes(target) ||
@@ -102,10 +111,7 @@ export default function SkillDemosPage() {
                         avgScore: statsMap[lvl] || 0
                     };
                 });
-
                 setLevelStatus(newStatus);
-            } else {
-                // No roadmap? All locked except maybe 3 if providing a fallback? No, strict.
             }
         }
     }, []);
@@ -141,7 +147,7 @@ export default function SkillDemosPage() {
         });
     };
 
-    const generateForLevel = async (level: number, targetRole: string) => {
+    async function generateForLevel(level: number, targetRole: string) {
         setLoading(true);
         try {
             // Extract topics from Roadmap

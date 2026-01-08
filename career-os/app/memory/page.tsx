@@ -76,7 +76,19 @@ export default function MemoryPage() {
             }
 
             // 3. Verified Skills (Projects)
-            const role = localStorage.getItem("careerTargetRole");
+            let role = localStorage.getItem("careerTargetRole");
+            if (!role) role = localStorage.getItem("profile_role");
+
+            // Fallback: Infer from Roadmap if exists
+            if (!role && roadmapStr) {
+                try {
+                    const nodes = JSON.parse(roadmapStr);
+                    if (nodes.length > 0 && nodes[0].title) {
+                        role = nodes[0].title.replace(" Foundations", "").trim();
+                    }
+                } catch (e) { console.error("Error parsing roadmap for role inference", e); }
+            }
+
             if (role) {
                 const projectsStr = localStorage.getItem(`skillDemos_${role}`);
                 if (projectsStr) {
