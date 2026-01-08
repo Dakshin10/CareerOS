@@ -32,14 +32,29 @@ export default function SettingsPage() {
     };
 
     const clearCache = () => {
-        localStorage.removeItem("careerProfile");
-        localStorage.removeItem("careerRoadmap");
-        localStorage.removeItem("careerTargetRole");
-        localStorage.removeItem("learningActivity");
-        localStorage.removeItem("completedLessons");
+        const keysToRemove = [
+            "careerProfile",
+            "careerRoadmap",
+            "careerTargetRole",
+            "learningActivity",
+            "completedLessons",
+            "profile_role",
+            "careerWrapper_startedAt"
+        ];
+
+        // 1. Remove standard keys
+        keysToRemove.forEach(k => localStorage.removeItem(k));
+
+        // 2. Remove dynamic keys (Skill Demos)
+        Object.keys(localStorage).forEach(key => {
+            if (key.startsWith("skillDemos_")) {
+                localStorage.removeItem(key);
+            }
+        });
+
         // Dispatch a custom event so other components can react if needed
         window.dispatchEvent(new Event("storage"));
-        alert("Career Roadmap & Progress cache cleared. You can now regenerate your path.");
+        alert("Full Career Roadmap & Progress cache cleared. You can now regenerate your path.");
     };
 
     if (!mounted) {
