@@ -11,10 +11,10 @@ const getModel = () => ModelFactory.getModel({
 export async function findOpportunities(profile: any, skills: string[]) {
     const targetRole = profile.targetRole || "Software Engineer";
 
-    // 1. Fetch Real Data (Parallel) - Now using aggregated fetchers
+    // 1. Fetch Real Data (Parallel) - Now using aggregated fetchers with ROLE FILTER
     const [internships, hackathons, rapidApiJobs] = await Promise.all([
-        fetchInternships(),
-        fetchHackathons(),
+        fetchInternships(targetRole), // Filter by role (e.g. "Data Analyst")
+        fetchHackathons("technology"), // Hackathons are broader, keep "tech" or "software" to avoid completely empty results if role is specific
         fetchRapidAPIJobs(`${targetRole} Intern`)
     ]);
 

@@ -22,11 +22,24 @@ const parser = new Parser({
     }
 });
 
-// Generic RSS Fetcher with robust error handling
-async function fetchFromRSS(url: string, source: string, category: "Job" | "Hackathon", defaults: any = {}): Promise<Opportunity[]> {
+// Generic RSS Fetcher with robust error handling and Keyword Filtering
+async function fetchFromRSS(url: string, source: string, category: "Job" | "Hackathon", defaults: any = {}, query?: string): Promise<Opportunity[]> {
     try {
         const feed = await parser.parseURL(url);
-        return feed.items.slice(0, 4).map((item, idx) => ({
+
+        let items = feed.items;
+
+        // FILTER: If a query is provided, fuzzy match against title/snippet
+        if (query) {
+            const keywords = query.toLowerCase().split(' ').filter(k => k.length > 2); // logical keywords
+            items = items.filter(item => {
+                const text = ((item.title || "") + " " + (item.contentSnippet || "")).toLowerCase();
+                // Match ANY keyword (relaxed) for aggregation
+                return keywords.some(k => text.includes(k));
+            });
+        }
+
+        return items.slice(0, 4).map((item, idx) => ({
             id: `${source.toLowerCase().replace(/\s/g, '')}-${idx}`,
             category,
             title: item.title || `${source} Opportunity`,
@@ -44,11 +57,11 @@ async function fetchFromRSS(url: string, source: string, category: "Job" | "Hack
     }
 }
 
-export async function fetchInternships(): Promise<Opportunity[]> {
+export async function fetchInternships(query: string = ""): Promise<Opportunity[]> {
     const results = await Promise.allSettled([
-        fetchFromRSS('https://skillindiadigital.gov.in/internship/feed', 'Skill India', 'Job', { type: "Internship", location: "India", baseScore: 85 }),
-        fetchFromRSS('https://internshala.com/internships/feed', 'Internshala', 'Job', { type: "Internship", location: "India", baseScore: 90 }),
-        fetchFromRSS('https://ybifoundation.com/feed', 'YBI', 'Job', { type: "Internship", baseScore: 80 })
+        fetchFromRSS('https://skillindiadigital.gov.in/internship/feed', 'Skill India', 'Job', { type: "Internship", location: "India", baseScore: 85 }, query),
+        fetchFromRSS('https://internshala.com/internships/feed', 'Internshala', 'Job', { type: "Internship", location: "India", baseScore: 90 }, query),
+        fetchFromRSS('https://ybifoundation.com/feed', 'YBI', 'Job', { type: "Internship", baseScore: 80 }, query)
     ]);
 
     return results
@@ -56,12 +69,12 @@ export async function fetchInternships(): Promise<Opportunity[]> {
         .flatMap(r => (r as PromiseFulfilledResult<Opportunity[]>).value);
 }
 
-export async function fetchHackathons(): Promise<Opportunity[]> {
+export async function fetchHackathons(query: string = ""): Promise<Opportunity[]> {
     const results = await Promise.allSettled([
-        fetchFromRSS('https://unstop.com/api/hackathons/feed', 'Unstop', 'Hackathon', { baseScore: 95 }),
-        fetchFromRSS('https://devpost.com/hackathons/feed', 'Devpost', 'Hackathon', { baseScore: 92 }),
-        fetchFromRSS('https://devfolio.co/hackathons/feed', 'Devfolio', 'Hackathon', { baseScore: 90 }),
-        fetchFromRSS('https://mlh.io/feed', 'MLH', 'Hackathon', { baseScore: 88 })
+        fetchFromRSS('https://unstop.com/api/hackathons/feed', 'Unstop', 'Hackathon', { baseScore: 95 }, query), // Hackathons can be broader, maybe lighter filtering?
+        fetchFromRSS('https://devpost.com/hackathons/feed', 'Devpost', 'Hackathon', { baseScore: 92 }, query),
+        fetchFromRSS('https://devfolio.co/hackathons/feed', 'Devfolio', 'Hackathon', { baseScore: 90 }, query),
+        fetchFromRSS('https://mlh.io/feed', 'MLH', 'Hackathon', { baseScore: 88 }, query)
     ]);
 
     return results

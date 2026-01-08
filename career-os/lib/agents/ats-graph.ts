@@ -67,11 +67,41 @@ async function generateTailoredResume(state: ATSState) {
         ]);
 
         let content = response.content.toString();
-        content = content.replace(/```json/g, '').replace(/```/g, '').trim();
+
+        // Robust JSON Extraction
+        content = content.replace(/```json/g, '').replace(/```/g, '');
+
+        const firstOpen = content.indexOf('{');
+        const lastClose = content.lastIndexOf('}');
+
+        if (firstOpen !== -1 && lastClose !== -1) {
+            content = content.substring(firstOpen, lastClose + 1);
+        }
 
         const result = JSON.parse(content);
+
+        // CRITICAL: Merge strict user data (Personal Info) on top of AI suggestions
+        // The AI optimizes content (Experience bullets, Skills), but should NEVER change Name/Contact.
+        const originalInfo = state.userProfile.personalInfo || state.userProfile;
+
+        const finalResume = {
+            ...result.optimizedResume,
+            personalInfo: {
+                ...(result.optimizedResume?.personalInfo || {}),
+                name: originalInfo.name,       // Force Override
+                email: originalInfo.email,     // Force Override
+                phone: originalInfo.phone,     // Force Override
+                links: originalInfo.links,     // Force Override
+                location: originalInfo.location // Force Override
+            },
+            // Ensure top-level fallbacks if the PDF generator expects flat structure (though it supports nested)
+            name: originalInfo.name,
+            email: originalInfo.email,
+            phone: originalInfo.phone
+        };
+
         return {
-            optimizedResume: result.optimizedResume,
+            optimizedResume: finalResume,
             atsScore: result.atsScore || 85,
             feedback: result.feedback || ["Resume optimized for identified keywords."]
         };

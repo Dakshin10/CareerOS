@@ -90,8 +90,9 @@ export async function generateResumePDF(data: any): Promise<Buffer> {
             </div>
         `).join('')}
 
+        ${experience.length > 0 ? `
         <h2>Experience</h2>
-        ${experience.length > 0 ? experience.map((exp: any) => `
+        ${experience.map((exp: any) => `
             <div class="section-item">
                 <div class="item-header">
                     <span>${exp.company || "Company"}</span>
@@ -105,7 +106,8 @@ export async function generateResumePDF(data: any): Promise<Buffer> {
                     ${(exp.points || []).map((p: string) => `<li>${p}</li>`).join('')}
                 </ul>
             </div>
-        `).join('') : '<p style="font-style:italic; color:#777;">Fresher / No corporate experience yet.</p>'}
+        `).join('')}
+        ` : ''}
 
         <h2>Projects</h2>
         ${projects.map((proj: any) => `

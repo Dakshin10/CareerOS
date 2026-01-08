@@ -18,6 +18,7 @@ export default function ResumeBuilderPage() {
     const [result, setResult] = useState<any>(null);
     const [realProfile, setRealProfile] = useState<any>(null);
     const [isEditing, setIsEditing] = useState(false);
+    const [showExperience, setShowExperience] = useState(true);
 
     // Edit Handlers
     const updateRootField = (field: string, value: any) => {
@@ -82,11 +83,17 @@ export default function ResumeBuilderPage() {
         if (!realProfile) return;
         setIsGenerating(true);
         try {
+            // Filter experience if toggle is off
+            const finalProfile = {
+                ...realProfile,
+                experience: showExperience ? realProfile.experience : []
+            };
+
             const response = await fetch('/api/agents/ats-resume', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    userProfile: realProfile,
+                    userProfile: finalProfile,
                     jobDescription
                 })
             });
@@ -180,32 +187,57 @@ export default function ResumeBuilderPage() {
                             </div>
 
                             {/* Experience */}
-                            <div className="space-y-2 border-t pt-4">
-                                <Label className="text-lg font-semibold">Experience</Label>
-                                {(realProfile.experience || []).length === 0 && (
-                                    <Button variant="outline" size="sm" onClick={() => updateRootField('experience', [{ role: "Role", company: "Company", year: "2024" }])}>
-                                        + Add Experience
-                                    </Button>
-                                )}
-                                {(realProfile.experience || []).map((exp: any, i: number) => (
-                                    <div key={i} className="grid grid-cols-3 gap-2 p-2 border rounded">
-                                        <Input value={exp.role} placeholder="Role" onChange={(e) => {
-                                            const newExp = [...realProfile.experience];
-                                            newExp[i].role = e.target.value;
-                                            updateRootField('experience', newExp);
-                                        }} />
-                                        <Input value={exp.company} placeholder="Company" onChange={(e) => {
-                                            const newExp = [...realProfile.experience];
-                                            newExp[i].company = e.target.value;
-                                            updateRootField('experience', newExp);
-                                        }} />
-                                        <Input value={exp.year} placeholder="Year" onChange={(e) => {
-                                            const newExp = [...realProfile.experience];
-                                            newExp[i].year = e.target.value;
-                                            updateRootField('experience', newExp);
-                                        }} />
+                            <div className="space-y-4 border-t pt-4">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-lg font-semibold">Experience</Label>
+                                    <div className="flex items-center space-x-2">
+                                        <Label htmlFor="show-experience" className="text-sm text-muted-foreground">Include in Resume</Label>
+                                        <input
+                                            id="show-experience"
+                                            type="checkbox"
+                                            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                            checked={showExperience}
+                                            onChange={(e) => setShowExperience(e.target.checked)}
+                                        />
                                     </div>
-                                ))}
+                                </div>
+
+                                {showExperience && (
+                                    <>
+                                        {(realProfile.experience || []).length === 0 && (
+                                            <Button variant="outline" size="sm" onClick={() => updateRootField('experience', [{ role: "Role", company: "Company", year: "2024" }])}>
+                                                + Add Experience
+                                            </Button>
+                                        )}
+                                        {(realProfile.experience || []).map((exp: any, i: number) => (
+                                            <div key={i} className="grid grid-cols-3 gap-2 p-2 border rounded relative group">
+                                                <Input value={exp.role} placeholder="Role" onChange={(e) => {
+                                                    const newExp = [...realProfile.experience];
+                                                    newExp[i].role = e.target.value;
+                                                    updateRootField('experience', newExp);
+                                                }} />
+                                                <Input value={exp.company} placeholder="Company" onChange={(e) => {
+                                                    const newExp = [...realProfile.experience];
+                                                    newExp[i].company = e.target.value;
+                                                    updateRootField('experience', newExp);
+                                                }} />
+                                                <div className="flex gap-1">
+                                                    <Input value={exp.year} placeholder="Year" onChange={(e) => {
+                                                        const newExp = [...realProfile.experience];
+                                                        newExp[i].year = e.target.value;
+                                                        updateRootField('experience', newExp);
+                                                    }} />
+                                                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                                                        const newExp = realProfile.experience.filter((_: any, idx: number) => idx !== i);
+                                                        updateRootField('experience', newExp);
+                                                    }}>
+                                                        X
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </>
+                                )}
                             </div>
 
                             {/* Projects */}
@@ -242,7 +274,10 @@ export default function ResumeBuilderPage() {
                             </div>
 
                             <div className="flex justify-end gap-2 mt-4 sticky bottom-0 bg-background pt-2 border-t">
-                                <Button onClick={() => setIsEditing(false)}>Save & Close</Button>
+                                <Button onClick={() => {
+                                    setIsEditing(false);
+                                    if (result) handleGenerate(); // Auto-reflect changes
+                                }}>Save & Close</Button>
                             </div>
                         </CardContent>
                     </Card>

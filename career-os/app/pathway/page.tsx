@@ -18,12 +18,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PathwayNode from '@/components/PathwayNode';
+import { Activity } from 'lucide-react';
 
 // Mock Data Generator (hoisted)
 const getMockData = (role: string) => {
     const r = role.toLowerCase();
-    const isDev = r.includes('dev') || r.includes('web') || r.includes('stack') || r.includes('software');
-    const isData = r.includes('data') || r.includes('analy') || r.includes('science') || r.includes('ml') || r.includes('ai');
+    const isData = r.includes('data') || r.includes('analy') || r.includes('science') || r.includes('ml') || r.includes('ai') || r.includes('machine');
+    // Ensure ML roles don't accidentally trigger Dev if they contain "developer" (e.g. AI Developer)
+    const isDev = (r.includes('dev') || r.includes('web') || r.includes('stack') || r.includes('software') || r.includes('engineer')) && !isData;
     const isDesign = r.includes('design') || r.includes('ui') || r.includes('ux') || r.includes('art');
 
     return [
@@ -130,21 +132,62 @@ export default function RoadmapPage() {
         return { nodes: flowNodes, edges: flowEdges };
     };
 
-    // Load from cache on mount
+    // Load from cache or poll if generating
     useEffect(() => {
-        const cached = localStorage.getItem("careerRoadmap");
         const cachedRole = localStorage.getItem("careerTargetRole");
         if (cachedRole) setTargetRole(cachedRole);
 
-        if (cached) {
-            try {
-                const data = JSON.parse(cached);
-                const { nodes, edges } = getLayoutedElements(data);
-                setNodes(nodes);
-                setEdges(edges);
-                setIsGenerated(true);
-            } catch (e) {
-                console.error("Failed to parse cached roadmap", e);
+        const checkData = () => {
+            const cached = localStorage.getItem("careerRoadmap");
+            const isGenerating = localStorage.getItem("roadmap_generating") === "true";
+
+            if (cached && cached !== "[]") {
+                try {
+                    const data = JSON.parse(cached);
+                    if (Array.isArray(data) && data.length > 0) {
+                        const { nodes, edges } = getLayoutedElements(data);
+                        setNodes(nodes);
+                        setEdges(edges);
+                        setIsGenerated(true);
+                        setIsLoading(false);
+                        return true; // Found data
+                    }
+                } catch (e) {
+                    console.error("Failed to parse cached roadmap", e);
+                }
+            }
+
+            // If still generating in background (from Dashboard), keep loading state
+            if (isGenerating) {
+                setIsLoading(true);
+                return false; // Not found yet, but wait
+            }
+
+            return false;
+        };
+
+        // Initial check
+        if (!checkData()) {
+            // If not found immediately, but flag is set, poll for it
+            if (localStorage.getItem("roadmap_generating") === "true") {
+                const interval = setInterval(() => {
+                    const found = checkData();
+                    const stillGenerating = localStorage.getItem("roadmap_generating") === "true";
+
+                    // Stop if found OR if generation stopped (failed/finished)
+                    if (found || !stillGenerating) {
+                        clearInterval(interval);
+                        if (!found) setIsLoading(false); // Stopped generating but no data
+                    }
+                }, 1000);
+
+                // Safety timeout (60s)
+                setTimeout(() => {
+                    clearInterval(interval);
+                    setIsLoading(false);
+                }, 60000);
+
+                return () => clearInterval(interval);
             }
         }
     }, []);
@@ -249,6 +292,16 @@ export default function RoadmapPage() {
                             <h3 className="text-xl font-semibold text-white">No Roadmap Found</h3>
                             <p className="text-slate-400 max-w-sm">Click "Generate Roadmap" to let our AI analyze your profile and build a custom NSQF path.</p>
                             <Button onClick={() => setShowDialog(true)} variant="default" className="bg-indigo-600 hover:bg-indigo-700 text-white">Generate Now</Button>
+                        </div>
+                    </div>
+                )}
+
+                {isLoading && !isGenerated && (
+                    <div className="absolute inset-0 flex items-center justify-center z-20 bg-slate-950/90 backdrop-blur-sm">
+                        <div className="text-center space-y-4 animate-pulse">
+                            <Activity className="h-12 w-12 text-primary mx-auto animate-spin" />
+                            <h3 className="text-xl font-semibold text-white">Designing your Career Path...</h3>
+                            <p className="text-slate-400">AI is analyzing NSQF standards for {targetRole || "your role"}...</p>
                         </div>
                     </div>
                 )}

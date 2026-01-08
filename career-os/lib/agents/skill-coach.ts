@@ -53,12 +53,48 @@ export async function generateProjects(nsqfLevel: number, role: string, topics: 
             new HumanMessage(`Generate 3 projects for ${role} Level ${nsqfLevel}`)
         ]);
 
-        const text = response.content as string;
-        const jsonStr = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        return JSON.parse(jsonStr);
+        let text = response.content as string;
+
+        // Robust JSON Extraction
+        text = text.replace(/```json/g, '').replace(/```/g, '');
+        const firstOpen = text.indexOf('['); // Array for projects
+        const lastClose = text.lastIndexOf(']');
+
+        if (firstOpen !== -1 && lastClose !== -1) {
+            text = text.substring(firstOpen, lastClose + 1);
+        }
+
+        return JSON.parse(text);
 
     } catch (e) {
         console.error("AI Project Gen Failed", e);
+
+        // Dynamic Fallback based on Role
+        const r = role.toLowerCase();
+        if (r.includes("data") || r.includes("analy") || r.includes("scien") || r.includes("ml") || r.includes("ai")) {
+            return [
+                {
+                    title: "Sales Performance Dashboard",
+                    description: "**Problem Statement**: The sales team needs visibility into monthly performance.\n\n**Objective**: Clean raw sales data and build an interactive dashboard.\n\n**Key Features**:\n- Data Cleaning (Nulls/Duplicates)\n- Monthly Revenue Trend\n- Top Selling Products\n\n**Technical Constraints**: Python (Pandas/Matplotlib) OR Excel/PowerBI.",
+                    deliverables: ["analysis.ipynb", "dashboard_screenshot.png", "cleaned_data.csv"],
+                    rubric: { "Data Cleaning": 40, "Visualization": 30, "Insights": 30 }
+                },
+                {
+                    title: "Customer Churn Analysis",
+                    description: "**Problem Statement**: High customer atrophy is impacting revenue.\n\n**Objective**: Analyze customer demographics to identify churn factors.\n\n**Key Features**:\n- Exploratory Data Analysis (EDA)\n- Correlation Heatmap\n- Churn Risk Profile\n\n**Technical Constraints**: Python (Pandas, Seaborn), Jupyter Notebook.",
+                    deliverables: ["churn_analysis.ipynb", "summary_report.md"],
+                    rubric: { "EDA Depth": 40, "Visualization Quality": 30, " actionable Insights": 30 }
+                },
+                {
+                    title: "ETL Pipeline Script",
+                    description: "**Problem Statement**: Marketing data is scattered across multiple CSV files.\n\n**Objective**: Write a script to merge, clean, and export a unified dataset.\n\n**Key Features**:\n- Read Multiple CSVs\n- Standardize Column Names\n- Export to Single JSON/SQL\n\n**Technical Constraints**: Python (Pandas) or SQL.",
+                    deliverables: ["etl_script.py", "schema.sql"],
+                    rubric: { "Code Efficiency": 40, "Data Integrity": 40, "Documentation": 20 }
+                }
+            ];
+        }
+
+        // Default to Web Development
         return [
             {
                 title: "Restaurant Landing Page",
@@ -103,7 +139,8 @@ export async function evaluateProject(project: MiniProject, files: { name: strin
         Submission Context:
         ${fileContext}
         
-        Output JSON:
+        IMPORTANT: Return ONLY valid JSON. Do not include any markdown formatting, backticks, or explanatory text outside the JSON object.
+        Match this schema:
         {
             "score": number (0-100),
             "feedback": "Specific, constructive feedback (max 3 sentences).",
@@ -120,9 +157,21 @@ export async function evaluateProject(project: MiniProject, files: { name: strin
             new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 10000))
         ]);
 
-        const text = response.content as string;
-        const jsonStr = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        return JSON.parse(jsonStr);
+        let text = response.content as string;
+
+        // Robust JSON Extraction
+        // 1. Clean markdown code blocks
+        text = text.replace(/```json/g, '').replace(/```/g, '');
+
+        // 2. Find first '{' and last '}'
+        const firstOpen = text.indexOf('{');
+        const lastClose = text.lastIndexOf('}');
+
+        if (firstOpen !== -1 && lastClose !== -1) {
+            text = text.substring(firstOpen, lastClose + 1);
+        }
+
+        return JSON.parse(text);
 
     } catch (e: any) {
         console.error("AI Evaluation Failed Details:", e.message || e);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,14 @@ export default function LearningPage() {
     const [completedLessons, setCompletedLessons] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
+    const abortControllerRef = useRef<AbortController | null>(null);
+
+    // Cleanup on unmount
+    useEffect(() => {
+        return () => {
+            if (abortControllerRef.current) abortControllerRef.current.abort();
+        };
+    }, []);
 
     useEffect(() => {
         // Poll for global generation flag from Dashboard
@@ -125,6 +133,11 @@ export default function LearningPage() {
     };
 
     const fetchLessons = async (module: any) => {
+        // Cancel previous requests
+        if (abortControllerRef.current) abortControllerRef.current.abort();
+        abortControllerRef.current = new AbortController();
+        const signal = abortControllerRef.current.signal;
+
         setLoading(true);
         // Use the specific topics we added to the roadmap
         const topics = module.topics || [`Intro to ${module.title}`, `Core Concepts`, `Advanced ${module.title}`];
@@ -140,45 +153,56 @@ export default function LearningPage() {
             return;
         }
 
-        // 1. Initialize with Loading Placeholders (Progressive UI)
+        // 1. Initialize with Loading Placeholders
         const placeholders = topics.map((t: string) => ({
             topic: t,
-            isLoading: true, // Flag for UI to show spinner per item
+            isLoading: true,
             title: "Searching...",
             channel: "...",
             duration: "--:--"
         }));
         setLessons(placeholders);
-        setLoading(false); // Main loader off, individual loaders on
+        setLoading(false);
 
-        // 2. Fetch In Parallel & Update Progressively
+        // 2. Fetch Sequentially (Prevent Browser Blocking/Queueing)
         const updatedLessons = [...placeholders];
 
-        // Create an array of promises but don't await all at once for the UI
-        topics.forEach((topic: string, index: number) => {
-            fetch('/api/agents/learning-curator', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, role })
-            })
-                .then(res => res.json())
-                .then(data => {
-                    // Update specific index
-                    updatedLessons[index] = { topic, ...data, isLoading: false };
-                    setLessons([...updatedLessons]); // Trigger re-render
+        for (let i = 0; i < topics.length; i++) {
+            if (signal.aborted) break;
+            const topic = topics[i];
 
-                    // Cache partial progress (optional, but good for interruptions)
-                    localStorage.setItem(cacheKey, JSON.stringify(updatedLessons));
-                })
-                .catch(() => {
-                    updatedLessons[index] = {
-                        topic,
-                        videoId: "VjBuxM_h87w", title: `Learn ${topic} (Verified Content)`, channel: "CareerOS Library", duration: "10:00",
-                        isLoading: false
-                    };
-                    setLessons([...updatedLessons]);
+            try {
+                const res = await fetch('/api/agents/learning-curator', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ topic, role }),
+                    signal
                 });
-        });
+
+                if (!res.ok) throw new Error("Fetch failed");
+                const data = await res.json();
+
+                if (signal.aborted) break;
+
+                // Update specific index
+                updatedLessons[i] = { topic, ...data, isLoading: false };
+                setLessons([...updatedLessons]); // Trigger re-render to show progress
+
+                // Cache partial progress
+                localStorage.setItem(cacheKey, JSON.stringify(updatedLessons));
+
+            } catch (error: any) {
+                if (error.name === 'AbortError') break;
+
+                console.warn(`Lesson fetch failed for ${topic}`, error);
+                updatedLessons[i] = {
+                    topic,
+                    videoId: "l1EssrLxt7E", title: `Learn ${topic} (Fallback)`, channel: "CareerOS Library", duration: "10:00",
+                    isLoading: false
+                };
+                setLessons([...updatedLessons]);
+            }
+        }
     };
 
     const markLessonComplete = (index: number) => {
@@ -426,19 +450,28 @@ export default function LearningPage() {
                                         {activeLesson?.title} • {activeLesson?.channel || "YouTube"}
                                     </p>
                                 </div>
-                                <Button
-                                    size="lg"
-                                    onClick={() => markLessonComplete(activeLessonIndex)}
-                                    className={isLessonCompleted(activeLessonIndex) ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
-                                >
-                                    {isLessonCompleted(activeLessonIndex) ? (
-                                        <>
-                                            <CheckCircle className="mr-2 h-5 w-5" /> Completed
-                                        </>
-                                    ) : (
-                                        "Mark as Completed"
+                                <div className="space-x-2">
+                                    {activeLesson?.videoId && (
+                                        <Button variant="outline" size="lg" asChild>
+                                            <a href={`https://www.youtube.com/watch?v=${activeLesson.videoId}`} target="_blank" rel="noopener noreferrer">
+                                                Open in YouTube
+                                            </a>
+                                        </Button>
                                     )}
-                                </Button>
+                                    <Button
+                                        size="lg"
+                                        onClick={() => markLessonComplete(activeLessonIndex)}
+                                        className={isLessonCompleted(activeLessonIndex) ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
+                                    >
+                                        {isLessonCompleted(activeLessonIndex) ? (
+                                            <>
+                                                <CheckCircle className="mr-2 h-5 w-5" /> Completed
+                                            </>
+                                        ) : (
+                                            "Mark as Completed"
+                                        )}
+                                    </Button>
+                                </div>
                             </div>
 
                             <div className="space-y-4 pt-4">

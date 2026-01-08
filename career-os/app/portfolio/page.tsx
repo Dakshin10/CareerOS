@@ -168,7 +168,8 @@ export default function SkillDemosPage() {
 
             if (data.projects) {
                 const newProjects = data.projects.map((p: any) => ({ ...p, status: 'pending', level }));
-                const updated = [...projects, ...newProjects];
+                // Replace existing projects for this level (Reset)
+                const updated = [...projects.filter(p => p.level !== level), ...newProjects];
                 setProjects(updated);
                 localStorage.setItem(`skillDemos_${targetRole}`, JSON.stringify(updated));
                 updateLevelStats(updated);

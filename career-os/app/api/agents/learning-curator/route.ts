@@ -14,12 +14,19 @@ import puppeteer from 'puppeteer';
 const getFallbackVideo = (topic: string) => {
     const t = (topic || "").toLowerCase();
 
+    // Specific User Overrides
+    if (t.includes('internet') && t.includes('basics')) return { videoId: "zN8YNNHcaZc", title: "How the Internet Works", channel: "Simplilearn", duration: "10:00" };
+    if (t.includes('vs code') || (t.includes('setup') && t.includes('code'))) return { videoId: "mL1IcxIUd5Y", title: "VS Code Setup Guide", channel: "FreeCodeCamp", duration: "10:00" };
+    if (t.includes('git') && t.includes('github')) return { videoId: "mAFoROnOfHs", title: "Git & GitHub Crash Course", channel: "FreeCodeCamp", duration: "2:00:00" };
+    if (t.includes('responsive')) return { videoId: "srvUrASNj0s", title: "Responsive Web Design", channel: "FreeCodeCamp", duration: "4:00:00" };
+    if (t.includes('dom') && t.includes('manipulation')) return { videoId: "5fb2aPlgoys", title: "DOM Manipulation - Full Course", channel: "FreeCodeCamp", duration: "1:30:00" };
+
     // Cloud / DevOps
     if (t.includes('cloud') || t.includes('aws')) return { videoId: "SOTamWNgDKc", title: "AWS For Beginners", channel: "Simplilearn", duration: "10:00:00" };
     if (t.includes('docker') || t.includes('kubernetes') || t.includes('container')) return { videoId: "fqMOX6JJhGo", title: "Docker & Kubernetes Tutorial", channel: "FreeCodeCamp", duration: "4:00:00" };
     if (t.includes('linux') || t.includes('bash')) return { videoId: "wBp0Rb-ZJak", title: "Linux for Beginners", channel: "FreeCodeCamp", duration: "6:00:00" };
 
-    // Web Dev
+    // Web Dev - General
     if (t.includes('html')) return { videoId: "qz0aGYrrlhU", title: "HTML Full Course", channel: "FreeCodeCamp", duration: "4:00:00" };
     if (t.includes('css')) return { videoId: "1Rs2ND1ryYc", title: "CSS Full Course", channel: "FreeCodeCamp", duration: "6:00:00" };
     if (t.includes('react') || t.includes('next')) return { videoId: "bMknfKXIFA8", title: "React & Next.js Course", channel: "FreeCodeCamp", duration: "12:00:00" };
@@ -30,12 +37,13 @@ const getFallbackVideo = (topic: string) => {
     if (t.includes('python')) return { videoId: "rfscVS0vtbw", title: "Python for Beginners", channel: "FreeCodeCamp", duration: "4:00:00" };
     if (t.includes('excel') || t.includes('sheet')) return { videoId: "Vl0H-qTclOg", title: "Excel Tutorial for Beginners", channel: "FreeCodeCamp", duration: "1:00:00" };
     if (t.includes('cleaning')) return { videoId: "8RMkDSE7WJK", title: "Data Cleaning with Python", channel: "FreeCodeCamp", duration: "1:30:00" };
+    if (t.includes('visualization') || t.includes('tableau') || t.includes('power bi')) return { videoId: "r-uOLxNrNk4", title: "Data Visualization Tutorial", channel: "Simplilearn", duration: "4:00:00" };
 
     // Design
     if (t.includes('figma')) return { videoId: "jwMqVE1M0Kw", title: "Figma UI Design Tutorial", channel: "FreeCodeCamp", duration: "10:00:00" };
 
     // Default Fallback
-    return { videoId: "VjBuxM_h87w", title: "Career Growth & Skills", channel: "Tedx", duration: "15:00" };
+    return { videoId: "l1EssrLxt7E", title: "Git & GitHub Crash Course", channel: "FreeCodeCamp", duration: "1:00:00" };
 };
 
 // Scrape YouTube for dynamic content if LLM is unavailable

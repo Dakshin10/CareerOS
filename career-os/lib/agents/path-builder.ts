@@ -102,6 +102,16 @@ const getDomainData = (role: string) => {
         };
     }
 
+    // 6. Backend Engineering (NEW)
+    if (r.includes('backend') || r.includes('back-end') || r.includes('server') || has('db') || r.includes('database')) {
+        return {
+            l2: ["HTTP & DNS Basics", "Command Line (Bash)", "Git Version Control", "Programming Basics (JS/Python)"],
+            l3: ["Node.js / Python", "Express / FastAPI", "SQL Basics (PostgreSQL)", "REST API Design"],
+            l4: ["Database Modeling", "Auth & Security (JWT)", "Docker & Containers", "Caching (Redis)"],
+            l5: ["Microservices Pattern", "System Design", "Message Queues (Kafka)", "GraphQL / gRPC"]
+        };
+    }
+
     // Default Web/Software
     return {
         l2: ["Internet Basics", "HTML5 Structure", "CSS Styling", "VS Code Setup"],
@@ -112,48 +122,79 @@ const getDomainData = (role: string) => {
 };
 
 export async function buildPath(profile: any, targetRole: string) {
-    try {
-        // Validation handled by ModelFactory
+    const MAX_RETRIES = 3;
+    let attempt = 0;
 
-        const response = await getModel().invoke([
-            new SystemMessage(`You are an NSQF Path Builder Expert. 
-            Create a highly detailed, technical career roadmap (L2 to L6) for the target role: "${targetRole}".
-            
-            Analyze the User Profile (Qualification/Degree).
-            - If user is a beginner (Class 10/12), start at L2 (In-Progress).
-            - If user has a relevant Degree (B.Tech/BCA/B.Sc), mark L2 and L3 as 'completed' and start 'in-progress' at L4.
-            
-            We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
-            
-            Output JSON array of nodes:
-            [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "completed" | "in-progress" | "locked", "topics": [...] }]`),
-            new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
-        ]);
+    while (attempt < MAX_RETRIES) {
+        try {
+            // Validation handled by ModelFactory
+            console.log(`Path Builder: AI Generation Attempt ${attempt + 1}/${MAX_RETRIES} for ${targetRole}`);
 
-        return JSON.parse(response.content.toString().replace(/```json/g, '').replace(/```/g, '').trim());
-    } catch (error) {
-        console.warn("Path Builder Agent failed, returning robust domain mock:", error);
+            const response = await getModel().invoke([
+                new SystemMessage(`You are an NSQF Path Builder Expert. 
+                Create a highly detailed, technical career roadmap (L2 to L6) for the target role: "${targetRole}".
+                
+                Analyze the User Profile (Qualification/Degree).
+                - ALWAYS start the roadmap at NSQF Level 2 as 'in-progress'.
+                - Do NOT mark any levels as 'completed' automatically. The user needs to verify all skills.
+                
+                We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
+                
+                Output JSON array of nodes:
+                [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "completed" | "in-progress" | "locked", "topics": [...] }]`),
+                new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
+            ]);
 
-        const data = getDomainData(targetRole);
+            return JSON.parse(response.content.toString().replace(/```json/g, '').replace(/```/g, '').trim());
 
-        return [
-            {
-                id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "in-progress",
-                topics: data.l2
-            },
-            {
-                id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "locked",
-                topics: data.l3
-            },
-            {
-                id: "3", level: "NSQF Level 4", title: `Professional ${targetRole}`, description: "Independent execution and problem solving.", duration: "10 weeks", status: "locked",
-                topics: data.l4
-            },
-            {
-                id: "4", level: "NSQF Level 5", title: `Senior ${targetRole} Specialist`, description: "Architecture, strategy, and advanced implementations.", duration: "14 weeks", status: "locked",
-                topics: data.l5
-            },
-            { id: "5", level: "NSQF Level 6", title: `Lead ${targetRole} Architect`, description: "Leadership, innovation, and complex systems design.", duration: "16 weeks", status: "locked", topics: ["Executive Strategy", "Innovation", "Mentorship", "Industry Leadership"] }
-        ];
+        } catch (error: any) {
+            console.error(`Path Builder Attempt ${attempt + 1} Failed:`, error.message || error);
+
+            // Check for Rate Limit (429) or Overloaded (503)
+            const isRateLimit = error.message?.includes("429") || error.message?.includes("Quota") || error.status === 429;
+
+            if (isRateLimit && attempt < MAX_RETRIES - 1) {
+                // SMARTER BACKOFF: Parse 'retryDelay' from error if available (e.g. "retryDelay":"9s")
+                let waitTime = 5000 * Math.pow(2, attempt); // Default: 5s, 10s, 20s
+
+                const retryMatch = error.message?.match(/retryDelay"?\s*:\s*"?(\d+)s/);
+                if (retryMatch && retryMatch[1]) {
+                    waitTime = (parseInt(retryMatch[1]) + 1) * 1000; // Wait requested time + 1s buffer
+                    console.log(`Path Builder: Usage Limit. Server requested wait: ${retryMatch[1]}s`);
+                }
+
+                console.log(`Path Builder: Waiting ${waitTime}ms before retry...`);
+                await new Promise(resolve => setTimeout(resolve, waitTime));
+                attempt++;
+                continue;
+            }
+
+            // If not rate limit, or max retries reached, break to fallback
+            break;
+        }
     }
+
+    // FALLBACK (Only if AI totally fails)
+    console.warn("Path Builder [AI Failed] - Switching to Fallback Mode.");
+    const data = getDomainData(targetRole);
+
+    return [
+        {
+            id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "in-progress",
+            topics: data.l2
+        },
+        {
+            id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "locked",
+            topics: data.l3
+        },
+        {
+            id: "3", level: "NSQF Level 4", title: `Professional ${targetRole}`, description: "Independent execution and problem solving.", duration: "10 weeks", status: "locked",
+            topics: data.l4
+        },
+        {
+            id: "4", level: "NSQF Level 5", title: `Senior ${targetRole} Specialist`, description: "Architecture, strategy, and advanced implementations.", duration: "14 weeks", status: "locked",
+            topics: data.l5
+        },
+        { id: "5", level: "NSQF Level 6", title: `Lead ${targetRole} Architect`, description: "Leadership, innovation, and complex systems design.", duration: "16 weeks", status: "locked", topics: ["Executive Strategy", "Innovation", "Mentorship", "Industry Leadership"] }
+    ];
 }

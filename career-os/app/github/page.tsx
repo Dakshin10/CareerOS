@@ -14,11 +14,26 @@ export default function GitHubPage() {
     const [repos, setRepos] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
 
+    const [hasFetched, setHasFetched] = useState(false);
+
+    // Manual Trigger Only - No auto-fetch
+    /*
     useEffect(() => {
         if (session?.accessToken) {
             fetchGitHubData();
         }
     }, [session]);
+    */
+
+    const handleConnect = async () => {
+        if (!session) {
+            // Full OAuth Flow
+            signIn("github");
+        } else {
+            // Already authenticatd, just fetch
+            await fetchGitHubData();
+        }
+    };
 
     const fetchGitHubData = async () => {
         if (!session?.accessToken) return;
@@ -46,6 +61,7 @@ export default function GitHubPage() {
             if (reposRes.ok) {
                 const reposData = await reposRes.json();
                 setRepos(reposData);
+                setHasFetched(true); // Enable View
             }
         } catch (error) {
             console.error("Failed to fetch GitHub data:", error);
@@ -63,8 +79,8 @@ export default function GitHubPage() {
         );
     }
 
-    // Not logged in - show login prompt
-    if (!session) {
+    // Show Login/Connect Prompt if NOT fetched (Even if session exists, we wait for manual click)
+    if (!session || !hasFetched) {
         return (
             <div className="min-h-screen p-6">
                 <div className="max-w-2xl mx-auto pt-20">
@@ -80,12 +96,22 @@ export default function GitHubPage() {
                         </CardHeader>
                         <CardContent>
                             <Button
-                                onClick={() => signIn("github")}
+                                onClick={handleConnect}
                                 size="lg"
                                 className="bg-indigo-600 hover:bg-indigo-500"
+                                disabled={loading}
                             >
-                                <LogIn className="mr-2 h-4 w-4" />
-                                Connect with GitHub
+                                {loading ? (
+                                    <>
+                                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                        Fetching Data...
+                                    </>
+                                ) : (
+                                    <>
+                                        <LogIn className="mr-2 h-4 w-4" />
+                                        {session ? "Analyze My Profile" : "Connect with GitHub"}
+                                    </>
+                                )}
                             </Button>
                         </CardContent>
                     </Card>

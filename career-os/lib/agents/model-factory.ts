@@ -41,9 +41,9 @@ export class ModelFactory {
         // 2. Valid Google Key? (Prioritize this over the fallback!)
         if (isGoogleValid) {
             console.log(`ModelFactory: Using Google Gemini. Key: ${googleKey?.substring(0, 8)}...`);
-            console.log("ModelFactory: Model: gemini-2.0-flash-exp");
+            console.log("ModelFactory: Model: gemini-flash-latest");
             return new ChatGoogleGenerativeAI({
-                model: "gemini-2.0-flash-exp",
+                model: "gemini-flash-latest",
                 maxOutputTokens: 2048,
                 apiKey: googleKey,
                 temperature: config.temperature ?? 0.7,
@@ -56,9 +56,9 @@ export class ModelFactory {
         // 3. Fallback: User put Google Key in OpenAI variable (Common mistake)
         // Only verify this if we didn't find a valid Google key above
         if (openAIKey?.startsWith('AIza')) {
-            console.log("ModelFactory: Fallback to Gemini (Key Mismatch). URL: gemini-2.0-flash");
+            console.log("ModelFactory: Fallback to Gemini (Key Mismatch). URL: gemini-flash-latest");
             return new ChatGoogleGenerativeAI({
-                model: "gemini-2.0-flash",
+                model: "gemini-flash-latest",
                 maxOutputTokens: 2048,
                 apiKey: openAIKey,
                 temperature: config.temperature ?? 0.7,

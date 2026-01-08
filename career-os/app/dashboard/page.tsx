@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Trophy, BookOpen, Target, Activity, CheckCircle, TrendingUp, Lock } from "lucide-react";
+import { ArrowRight, Trophy, BookOpen, Target, Activity, Lock } from "lucide-react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell, YAxis } from 'recharts';
 
@@ -30,13 +30,101 @@ export default function DashboardPage() {
 
     // Prevent double-fetching in Strict Mode
     const fetchedRef = useRef(false);
+    const roadmapGenRef = useRef(false);
 
     useEffect(() => {
         setMounted(true);
         // Delay tour start slightly
         setTimeout(() => startTour('dashboard'), 1500);
 
-        // ... (Background Logic Disabled) ...
+        // Define state variables for use in multiple blocks
+        const role = localStorage.getItem("careerTargetRole");
+        const profileStr = localStorage.getItem("userProfile");
+        const hasRoadmap = localStorage.getItem("careerRoadmap");
+        let isRoadmapValid = hasRoadmap && hasRoadmap !== "[]" && hasRoadmap.length > 5;
+
+        // SANITY CHECK: Detect Bad Cache (e.g. ML Engineer getting Web Dev topics)
+        if (role && isRoadmapValid && hasRoadmap) {
+            const r = role.toLowerCase();
+            const isML = r.includes('ml') || r.includes('data') || r.includes('ai') || r.includes('machine');
+
+            if (isML) {
+                const roadmapStr = hasRoadmap.toLowerCase();
+                // If it's an ML role but contains basic web dev topics and NOT python, it's likely wrong
+                if ((roadmapStr.includes("html5") || roadmapStr.includes("css styling")) && !roadmapStr.includes("python")) {
+                    console.warn(`[Sanity Check] Mismatch detected for ${role}. Clearing cached roadmap.`);
+                    localStorage.removeItem("careerRoadmap");
+                    isRoadmapValid = false; // Trigger regeneration below
+                }
+            }
+        }
+
+        // --- BACKGROUND GENERATION LOGIC ---
+        // STRICT MODE: Only generate if explicit 'careerTargetRole' exists (from Onboarding)
+        // This prevents "zombie" roles from 'profile_role' after clearing cache.
+        if (role && profileStr && !isRoadmapValid && !roadmapGenRef.current) {
+            roadmapGenRef.current = true; // Lock immediately
+            console.log("Background: Generating Roadmap for", role);
+
+            setIsGenerating(true);
+            localStorage.setItem("roadmap_generating", "true"); // Global flag
+
+            // 1. Generate Roadmap
+            fetch('/api/agents/path-builder', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    profile: JSON.parse(profileStr),
+                    targetRole: role
+                })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (Array.isArray(data)) {
+                        console.log("Background: Roadmap Generated", data.length, "nodes");
+                        localStorage.setItem("careerRoadmap", JSON.stringify(data));
+
+                        // Update Local State Immediately
+                        // Calculate Level
+                        const completedNodes = data.filter((n: any) => n.status === 'completed');
+                        const lastCompleted = completedNodes[completedNodes.length - 1];
+                        if (lastCompleted) setLevel(lastCompleted.level || "NSQF Level 2");
+                        else if (data.length > 0) setLevel(data[0].level || "NSQF Level 2");
+
+                        // Calculate Skills
+                        let totalTopics = 0;
+                        data.forEach((node: any) => {
+                            if (node.topics) totalTopics += node.topics.length;
+                            else totalTopics += 4;
+                        });
+                        setTotalSkills(totalTopics > 0 ? totalTopics : 20);
+
+                        setIsGenerating(false);
+                        localStorage.removeItem("roadmap_generating");
+
+                        // 2. Pre-fetch Content for First Module (Silent)
+                        const startNode = data.find((n: any) => n.status === 'in-progress') || data[0];
+                        if (startNode && startNode.topics) {
+                            const firstTopic = startNode.topics[0];
+                            console.log("Background: Pre-fetching video for", firstTopic);
+                            fetch('/api/agents/learning-curator', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ topic: firstTopic, role: role })
+                            }).catch(e => console.warn("Background fetch failed", e));
+                        }
+                    } else {
+                        // Fallback if data is invalid
+                        setIsGenerating(false);
+                    }
+                })
+                .catch(err => {
+                    console.error("Background Generation Failed", err);
+                    setIsGenerating(false);
+                    localStorage.removeItem("roadmap_generating");
+                });
+        }
+        // -----------------------------------
 
         // Hydrate Activity Data for Chart
         const logs = JSON.parse(localStorage.getItem("learningActivity") || "[]");
@@ -80,8 +168,10 @@ export default function DashboardPage() {
 
         if (storedRole) {
             setRole(storedRole);
-            // Deduplicate Fetch
-            if (!fetchedRef.current) {
+
+            // Only fetch opportunities if we actually have a roadmap (and thus skills to match)
+            // This prevents hitting API rate limits by running both PathBuilder and Scout simultaneously
+            if (isRoadmapValid && !fetchedRef.current) {
                 fetchOpportunities(storedRole);
                 fetchedRef.current = true;
             }
