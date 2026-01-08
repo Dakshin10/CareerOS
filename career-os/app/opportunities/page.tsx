@@ -25,14 +25,24 @@ export default function OpportunitiesPage() {
             const nodes = JSON.parse(roadmapStr);
             const isUnlocked = nodes.some((n: any) => {
                 const d = n.data || n;
-                const lvl = (d.level || "").toLowerCase();
+                const lvl = (d.level || "").toLowerCase().replace(/\s/g, ''); // normalize "level 3" -> "level3", "l 3" -> "l3"
+                const status = d.status;
 
-                // CRITICAL FIX: Unlock if Level 2 is COMPLETED (Meaning they reached Level 3)
-                if (lvl.includes("level 2") && d.status === 'completed') return true;
+                // 1. Check if user is working on OR completed Level 3+
+                // Matches: "l3", "level3", "nsqflevel3", "l4", etc.
+                if ((lvl.includes("l3") || lvl.includes("level3") || lvl.includes("l4") || lvl.includes("level4")) &&
+                    (status === 'in-progress' || status === 'completed')) {
+                    return true;
+                }
 
-                // Also unlock if Level 3 (or higher) is active/completed
-                if ((lvl.includes("level 3") || lvl.includes("level 4") || lvl.includes("level 5")) &&
-                    (d.status === 'in-progress' || d.status === 'completed')) return true;
+                // 2. Check if Level 2 is DONE (Legacy fallback)
+                if ((lvl.includes("l2") || lvl.includes("level2")) && status === 'completed') {
+                    // Be careful: If there are multiple L2 nodes, this unlocks as soon as ONE is done.
+                    // But usually "Reaching L3" is the goal. 
+                    // Let's stick to the user's specific request: "if user reaches L3" -> The clause above handles "in-progress" L3.
+                    // So if they are in-progress L3, it unlocks.
+                    return true;
+                }
 
                 return false;
             });

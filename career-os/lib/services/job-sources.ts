@@ -25,21 +25,23 @@ const parser = new Parser({
 // Generic RSS Fetcher with robust error handling and Keyword Filtering
 async function fetchFromRSS(url: string, source: string, category: "Job" | "Hackathon", defaults: any = {}, query?: string): Promise<Opportunity[]> {
     try {
-        const feed = await parser.parseURL(url);
+        // Wrap parsing with a strict timeout (4 seconds)
+        const timeout = new Promise<any>((_, reject) => setTimeout(() => reject(new Error("RSS Timeout")), 4000));
+        const feed = await Promise.race([parser.parseURL(url), timeout]);
 
         let items = feed.items;
 
         // FILTER: If a query is provided, fuzzy match against title/snippet
         if (query) {
             const keywords = query.toLowerCase().split(' ').filter(k => k.length > 2); // logical keywords
-            items = items.filter(item => {
+            items = items.filter((item: any) => {
                 const text = ((item.title || "") + " " + (item.contentSnippet || "")).toLowerCase();
                 // Match ANY keyword (relaxed) for aggregation
                 return keywords.some(k => text.includes(k));
             });
         }
 
-        return items.slice(0, 4).map((item, idx) => ({
+        return items.slice(0, 4).map((item: any, idx: number) => ({
             id: `${source.toLowerCase().replace(/\s/g, '')}-${idx}`,
             category,
             title: item.title || `${source} Opportunity`,
