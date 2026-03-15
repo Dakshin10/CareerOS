@@ -14,28 +14,7 @@
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
-[🎯 Live Demo](#) • [📖 Documentation](#documentation) • [🤝 Contributing](#contributing) • [📧 Contact](#contact)
-
 </div>
-
----
-
-## 📋 Table of Contents
-
-- [Overview](#-overview)
-- [Visual Showcase](#-visual-showcase)
-- [Key Features](#-key-features)
-- [Project Architecture](#-project-architecture)
-- [Tech Stack](#-tech-stack)
-- [Getting Started](#-getting-started)
-- [Project Structure](#-project-structure)
-- [Core Modules](#-core-modules)
-- [API Documentation](#-api-documentation)
-- [Development Workflow](#-development-workflow)
-- [Deployment](#-deployment)
-- [Contributing](#-contributing)
-- [Roadmap](#-roadmap)
-- [License](#-license)
 
 ---
 
@@ -187,8 +166,6 @@ CareerOS uses advanced AI to:
 ## 🏗️ Project Architecture
 
 <div align="center">
-
-![Tech Stack](career-os/.github/tech-stack.png)
 
 *Modern, scalable architecture powered by cutting-edge technologies*
 
@@ -1017,23 +994,6 @@ The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 ```
 
----
-
-## 📧 Contact
-
-<div align="center">
-
-### 👨‍💻 Project Maintainer
-
-**Dakshin**
-
-[![GitHub](https://img.shields.io/badge/GitHub-@Dakshin10-181717?style=for-the-badge&logo=github)](https://github.com/Dakshin10)
-[![Email](https://img.shields.io/badge/Email-Contact-D14836?style=for-the-badge&logo=gmail)](mailto:your-email@example.com)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0077B5?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/yourprofile)
-
-**Project Link**: [https://github.com/Dakshin10/CareerOS](https://github.com/Dakshin10/CareerOS)
-
-</div>
 
 ---
 
@@ -1093,12 +1053,5 @@ Component Library
 
 ### Made with ❤️ for Bharat's Future Workforce
 
-<img src="https://raw.githubusercontent.com/Platane/snk/output/github-contribution-grid-snake.svg" alt="Snake animation" />
-
 ---
-
-### 🚀 Ready to Transform Careers? [Get Started Now!](#-getting-started)
-
-**CareerOS** • Empowering 60M+ Learners • AI-Powered • NSQF-Aligned • Mobile-First
-
 </div>
