@@ -1,13 +1,93 @@
 
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { ModelFactory } from './model-factory';
+import { z } from 'zod';
 
-// Lazy init to prevent top-level crashes
+// ─── Lazy init to prevent top-level crashes ──────────────────────────────────
 const getModel = () => ModelFactory.getModel({
     temperature: 0.1,
     overrideKeyName: 'COACH_GOOGLE_KEY'
 });
 
+// ─── Zod Schema — The single source of truth for a roadmap node ──────────────
+// Both the AI response and the fallback MUST conform to this shape.
+const RoadmapNodeSchema = z.object({
+    id: z.string(),
+    level: z.enum(['NSQF Level 2', 'NSQF Level 3', 'NSQF Level 4', 'NSQF Level 5', 'NSQF Level 6']),
+    title: z.string().min(3),
+    description: z.string().min(5),
+    duration: z.string(),
+    status: z.enum(['completed', 'in-progress', 'locked']),
+    topics: z.array(z.string()).min(1),
+});
+
+export type RoadmapNode = z.infer<typeof RoadmapNodeSchema>;
+
+// ─── Robust JSON Extractor ────────────────────────────────────────────────────
+// Finds the outermost JSON array in any string, even if the LLM adds
+// preamble text, code fences, or trailing commentary.
+function extractJsonArray(raw: string): any[] {
+    // 1. Strip markdown code fences
+    const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+
+    // 2. Find the first '[' and the last matching ']'
+    const start = cleaned.indexOf('[');
+    const end = cleaned.lastIndexOf(']');
+
+    if (start === -1 || end === -1 || end < start) {
+        throw new Error(`Path Builder: No valid JSON array found in LLM response. Raw: ${cleaned.substring(0, 200)}`);
+    }
+
+    return JSON.parse(cleaned.substring(start, end + 1));
+}
+
+// ─── Zod Validator + Sanitizer ───────────────────────────────────────────────
+// Validates and fixes common LLM quirks (e.g. "L2" instead of "NSQF Level 2")
+function validateAndSanitize(raw: any[]): RoadmapNode[] {
+    // Normalize level strings the LLM might hallucinate
+    const levelMap: Record<string, RoadmapNode['level']> = {
+        'L2': 'NSQF Level 2', 'level 2': 'NSQF Level 2', '2': 'NSQF Level 2',
+        'L3': 'NSQF Level 3', 'level 3': 'NSQF Level 3', '3': 'NSQF Level 3',
+        'L4': 'NSQF Level 4', 'level 4': 'NSQF Level 4', '4': 'NSQF Level 4',
+        'L5': 'NSQF Level 5', 'level 5': 'NSQF Level 5', '5': 'NSQF Level 5',
+        'L6': 'NSQF Level 6', 'level 6': 'NSQF Level 6', '6': 'NSQF Level 6',
+    };
+
+    const normalized = raw.map((node: any, index: number) => {
+        // Fix level format
+        if (node.level && !node.level.startsWith('NSQF')) {
+            const key = node.level.trim().toLowerCase().replace('nsqf ', '');
+            node.level = levelMap[node.level] || levelMap[key] || `NSQF Level ${index + 2}`;
+        }
+        // Ensure id is a string
+        if (typeof node.id === 'number') node.id = String(node.id);
+        // Ensure topics is always an array
+        if (!Array.isArray(node.topics)) node.topics = ['Core Concepts', 'Practical Application'];
+        // Ensure status is valid
+        if (!['completed', 'in-progress', 'locked'].includes(node.status)) node.status = 'locked';
+
+        return node;
+    });
+
+    // Parse through Zod — filters out any nodes that are fundamentally broken
+    const valid: RoadmapNode[] = [];
+    for (const node of normalized) {
+        const result = RoadmapNodeSchema.safeParse(node);
+        if (result.success) {
+            valid.push(result.data);
+        } else {
+            console.warn(`Path Builder [Zod]: Skipping malformed node (id: ${node.id}):`, result.error.flatten());
+        }
+    }
+
+    if (valid.length === 0) {
+        throw new Error('Path Builder [Zod]: All nodes failed validation. Falling back.');
+    }
+
+    return valid;
+}
+
+// ─── Domain Data for High-Quality Fallback ───────────────────────────────────
 const getDomainData = (role: string) => {
     const r = role.toLowerCase();
     const has = (keyword: string) => new RegExp(`\\b${keyword}\\b`, 'i').test(r);
@@ -58,7 +138,7 @@ const getDomainData = (role: string) => {
         };
     }
 
-    // 4. Emerging Tech (Blockchain, Quantum, IoT, VR)
+    // 4. Emerging Tech
     if (r.includes('block') || r.includes('chain') || r.includes('crypto') || has('web3')) {
         return {
             l2: ["Blockchain Theory", "Cryptography", "Decentralization", "Wallets Setup"],
@@ -93,7 +173,7 @@ const getDomainData = (role: string) => {
     }
 
     // 5. App Dev & Web
-    if (r.includes('mobile') || r.includes('app') || r.includes('flutter') || has('ios') || r.includes('android')) {
+    if (r.includes('mobile') || r.includes('flutter') || has('ios') || r.includes('android')) {
         return {
             l2: ["Programming (Dart/Swift)", "Mobile UX Basics", "IDE Setup", "Layouts"],
             l3: ["State Management", "API Consumption", "Navigation Patterns", "Debugging"],
@@ -102,7 +182,7 @@ const getDomainData = (role: string) => {
         };
     }
 
-    // 6. Backend Engineering (NEW)
+    // 6. Backend Engineering
     if (r.includes('backend') || r.includes('back-end') || r.includes('server') || has('db') || r.includes('database')) {
         return {
             l2: ["HTTP & DNS Basics", "Command Line (Bash)", "Git Version Control", "Programming Basics (JS/Python)"],
@@ -112,7 +192,7 @@ const getDomainData = (role: string) => {
         };
     }
 
-    // Default Web/Software
+    // Default: Web / Full-Stack
     return {
         l2: ["Internet Basics", "HTML5 Structure", "CSS Styling", "VS Code Setup"],
         l3: ["JavaScript Basics", "Git & GitHub", "Responsive Design", "DOM Manipulation"],
@@ -121,47 +201,82 @@ const getDomainData = (role: string) => {
     };
 };
 
-export async function buildPath(profile: any, targetRole: string) {
+// ─── Structured Fallback (Matches RoadmapNode schema exactly) ────────────────
+function buildFallback(targetRole: string): RoadmapNode[] {
+    const data = getDomainData(targetRole);
+    return [
+        { id: '1', level: 'NSQF Level 2', title: `${targetRole} — Foundations`, description: `Core fundamentals and digital literacy for ${targetRole}.`, duration: '4 weeks', status: 'in-progress', topics: data.l2 },
+        { id: '2', level: 'NSQF Level 3', title: `Junior ${targetRole} Associate`, description: 'Working knowledge of essential tools and frameworks.', duration: '6 weeks', status: 'locked', topics: data.l3 },
+        { id: '3', level: 'NSQF Level 4', title: `Professional ${targetRole}`, description: 'Independent execution and real-world problem solving.', duration: '10 weeks', status: 'locked', topics: data.l4 },
+        { id: '4', level: 'NSQF Level 5', title: `Senior ${targetRole} Specialist`, description: 'Architecture, strategy, and advanced implementations.', duration: '14 weeks', status: 'locked', topics: data.l5 },
+        { id: '5', level: 'NSQF Level 6', title: `Lead ${targetRole} Architect`, description: 'Leadership, innovation, and complex systems design.', duration: '16 weeks', status: 'locked', topics: ['Executive Strategy', 'Innovation Leadership', 'Mentorship & Coaching', 'Industry Impact'] },
+    ];
+}
+
+// ─── Main Export ──────────────────────────────────────────────────────────────
+export async function buildPath(profile: any, targetRole: string): Promise<RoadmapNode[]> {
     const MAX_RETRIES = 3;
     let attempt = 0;
 
     while (attempt < MAX_RETRIES) {
         try {
-            // Validation handled by ModelFactory
-            console.log(`Path Builder: AI Generation Attempt ${attempt + 1}/${MAX_RETRIES} for ${targetRole}`);
+            console.log(`Path Builder: AI Generation Attempt ${attempt + 1}/${MAX_RETRIES} for "${targetRole}"`);
 
             const response = await getModel().invoke([
-                new SystemMessage(`You are an NSQF Path Builder Expert. 
-                Create a highly detailed, technical career roadmap (L2 to L6) for the target role: "${targetRole}".
+                new SystemMessage(`You are an expert NSQF Career Path Builder for India's vocational learners.
                 
-                Analyze the User Profile (Qualification/Degree).
-                - ALWAYS start the roadmap at NSQF Level 2 as 'in-progress'.
-                - Do NOT mark any levels as 'completed' automatically. The user needs to verify all skills.
-                
-                We cover: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile.
-                
-                Output JSON array of nodes:
-                [{ "id": "1", "level": "L2", "title": "...", "description": "...", "duration": "...", "status": "completed" | "in-progress" | "locked", "topics": [...] }]`),
+Generate a career roadmap with EXACTLY 5 nodes (NSQF Level 2 to Level 6) for the target role: "${targetRole}".
+
+STRICT RULES:
+- ALWAYS start at "NSQF Level 2" as "in-progress".
+- ALL other levels MUST be "locked".
+- Do NOT mark any level as "completed" automatically.
+- "level" field MUST be one of: "NSQF Level 2", "NSQF Level 3", "NSQF Level 4", "NSQF Level 5", "NSQF Level 6"
+- "status" field MUST be one of: "completed", "in-progress", "locked"
+- "id" MUST be a string: "1", "2", "3", "4", "5"
+
+Domains covered: Cyber Security, AI/ML (RAG, Agents), Data, Cloud, DevOps, Quantum, IoT/Robotics, Blockchain, AR/VR, Mobile, Web, Backend.
+
+Output ONLY a valid JSON array. No preamble, no markdown fences, no trailing text.
+Schema for each node:
+{
+  "id": "1",
+  "level": "NSQF Level 2",
+  "title": "...",
+  "description": "...",
+  "duration": "X weeks",
+  "status": "in-progress",
+  "topics": ["Topic 1", "Topic 2", "Topic 3", "Topic 4"]
+}`),
                 new HumanMessage(`Profile: ${JSON.stringify(profile)}\nTarget Role: ${targetRole}`)
             ]);
 
-            return JSON.parse(response.content.toString().replace(/```json/g, '').replace(/```/g, '').trim());
+            // Step 1: Extract the JSON array robustly
+            const rawArray = extractJsonArray(response.content.toString());
+
+            // Step 2: Validate and sanitize against Zod schema
+            const validated = validateAndSanitize(rawArray);
+
+            console.log(`Path Builder: AI Success — ${validated.length} valid nodes returned.`);
+            return validated;
 
         } catch (error: any) {
             console.error(`Path Builder Attempt ${attempt + 1} Failed:`, error.message || error);
 
-            // Check for Rate Limit (429) or Overloaded (503)
-            const isRateLimit = error.message?.includes("429") || error.message?.includes("Quota") || error.status === 429;
+            const isRateLimit = error.message?.includes('429') || error.message?.includes('Quota') || error.status === 429;
+            const isValidationError = error.message?.includes('Zod') || error.message?.includes('No valid JSON array');
 
             if (isRateLimit) {
-                console.warn(`Path Builder: Rate Limit Hit (Attempt ${attempt + 1}). Skipping retries to prevent timeout.`);
-                console.warn("Switching to High-Quality Fallback Templates.");
-                break; // Break loop -> Fallback
+                console.warn('Path Builder: Rate Limit Hit. Switching to Fallback immediately.');
+                break;
             }
 
-            // For other errors (transient network), maybe retry once
+            if (isValidationError) {
+                console.warn('Path Builder: AI output failed validation. Retrying with stricter prompt...');
+            }
+
             if (attempt < MAX_RETRIES - 1) {
-                await new Promise(resolve => setTimeout(resolve, 1000));
+                await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1))); // Exponential backoff
                 attempt++;
                 continue;
             }
@@ -169,27 +284,7 @@ export async function buildPath(profile: any, targetRole: string) {
         }
     }
 
-    // FALLBACK (Only if AI totally fails)
-    console.warn("Path Builder [AI Failed] - Switching to Fallback Mode.");
-    const data = getDomainData(targetRole);
-
-    return [
-        {
-            id: "1", level: "NSQF Level 2", title: `${targetRole} Foundations`, description: `Core fundamentals and literacy for ${targetRole}.`, duration: "4 weeks", status: "in-progress",
-            topics: data.l2
-        },
-        {
-            id: "2", level: "NSQF Level 3", title: `Junior ${targetRole} Associate`, description: "Working knowledge of essential tools and frameworks.", duration: "6 weeks", status: "locked",
-            topics: data.l3
-        },
-        {
-            id: "3", level: "NSQF Level 4", title: `Professional ${targetRole}`, description: "Independent execution and problem solving.", duration: "10 weeks", status: "locked",
-            topics: data.l4
-        },
-        {
-            id: "4", level: "NSQF Level 5", title: `Senior ${targetRole} Specialist`, description: "Architecture, strategy, and advanced implementations.", duration: "14 weeks", status: "locked",
-            topics: data.l5
-        },
-        { id: "5", level: "NSQF Level 6", title: `Lead ${targetRole} Architect`, description: "Leadership, innovation, and complex systems design.", duration: "16 weeks", status: "locked", topics: ["Executive Strategy", "Innovation", "Mentorship", "Industry Leadership"] }
-    ];
+    // ─── FALLBACK: Only if AI completely fails ────────────────────────────────
+    console.warn(`Path Builder [FALLBACK]: AI failed after ${MAX_RETRIES} attempts. Using structured template for "${targetRole}".`);
+    return buildFallback(targetRole);
 }
